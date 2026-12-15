@@ -151,6 +151,10 @@ router.get('/attendance/monthly', async (req, res) => {
     if (departmentId !== null && (!Number.isInteger(departmentId) || departmentId < 1)) {
       return res.status(400).json({ success: false, message: 'Departemen tidak valid.' });
     }
+    const employeeId = req.query.employeeId ? Number(req.query.employeeId) : null;
+    if (employeeId !== null && (!Number.isSafeInteger(employeeId) || employeeId < 1)) {
+      return res.status(400).json({ success: false, message: 'Pegawai tidak valid.' });
+    }
     const search = String(req.query.search || '').trim().toLowerCase();
     const [year, monthNumber] = month.split('-').map(Number);
     const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
@@ -164,8 +168,9 @@ router.get('/attendance/monthly', async (req, res) => {
       WHERE e.role = 'EMPLOYEE' AND e.status = 'ACTIVE'
         AND ($1::int IS NULL OR e.department_id = $1)
         AND ($2::text = '' OR LOWER(e.name) LIKE $3 OR LOWER(e.employee_number) LIKE $3)
+        AND ($4::int IS NULL OR e.id = $4)
       ORDER BY e.name, e.id
-    `, [departmentId, search, `%${search}%`]);
+    `, [departmentId, search, `%${search}%`, employeeId]);
     const attendance = await db.query(`
       SELECT employee_id, to_char(attendance_date, 'YYYY-MM-DD') AS date, check_in_time, check_in_status, check_out_time
       FROM attendance WHERE attendance_date BETWEEN $1::date AND $2::date

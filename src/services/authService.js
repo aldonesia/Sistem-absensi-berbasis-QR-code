@@ -34,7 +34,7 @@ export async function login(identifier, password, clientInfo = {}) {
     SELECT e.*, d.name as department_name, d.code as department_code
     FROM employees e
     LEFT JOIN departments d ON e.department_id = d.id
-    WHERE (e.employee_number = $1 OR e.email = $1)
+    WHERE (UPPER(e.employee_number) = UPPER($1) OR LOWER(e.email) = LOWER($1))
   `;
   const result = await db.query(query, [identifier]);
 

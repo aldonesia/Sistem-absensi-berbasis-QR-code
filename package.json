@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "migrate": "node db/migrate.js",
+    "reseed": "node db/migrate.js --reseed --yes",
     "test": "node tests/integration_test.js"
   },
   "dependencies": {

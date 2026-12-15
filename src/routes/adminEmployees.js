@@ -81,9 +81,8 @@ async function duplicateExists(db, employeeNumber, email, excludeId = null) {
   const result = await db.query(
     `SELECT id
      FROM employees
-     WHERE role = 'EMPLOYEE'
-       AND (
-         employee_number = $1
+     WHERE (
+         UPPER(employee_number) = UPPER($1)
          OR LOWER(email) = LOWER($2)
        )
        AND ($3::integer IS NULL OR id <> $3)

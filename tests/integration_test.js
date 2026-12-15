@@ -25,7 +25,7 @@ const testLocation = () => ({ latitude: -7.3554, longitude: 112.756, accuracy: 1
 
 let server;
 let db;
-let cookieBudi = "";
+let cookieGuru = "";
 let cookieAdmin = "";
 let testEmployeeId = null;
 let testEmployeeNumber = "";
@@ -143,16 +143,16 @@ async function runTests() {
 
     // TEST 2: LOGIN KARYAWAN
     await test("Test 2: Login karyawan dan cookie sesi", async () => {
-      const result = await login("budi@company.com", "password123");
+      const result = await login("006/SPALFASS", "password123");
 
       assert(
         result.response.ok && result.body.success === true,
-        "Login Budi harus berhasil",
+        "Login Siti Maftuchah harus berhasil",
       );
 
       assert(
-        result.body.user?.name === "Budi Santoso",
-        "Nama user harus Budi Santoso",
+        result.body.user?.name === "Siti Maftuchah, S.Pd.",
+        "Nama user harus Siti Maftuchah, S.Pd.",
       );
 
       assert(
@@ -160,14 +160,14 @@ async function runTests() {
         "Cookie sesi harus diberikan",
       );
 
-      cookieBudi = result.cookie;
+      cookieGuru = result.cookie;
     });
 
     // TEST 3: VERIFIKASI SESI
     await test("Test 3: Verifikasi sesi /api/auth/me", async () => {
       const response = await fetch(`${BASE_URL}/api/auth/me`, {
         headers: {
-          Cookie: cookieBudi,
+          Cookie: cookieGuru,
         },
       });
 
@@ -175,7 +175,7 @@ async function runTests() {
 
       assert(response.ok && body.success === true, "Sesi karyawan harus valid");
 
-      assert(body.user?.email === "budi@company.com", "Email sesi harus cocok");
+      assert(body.user?.email === "006@spalfass.local", "Email sesi harus cocok");
     });
 
     await test('Lokasi wajib pada semua endpoint presensi', async () => {
@@ -183,7 +183,7 @@ async function runTests() {
         for (const location of [undefined, { ...testLocation(), latitude: -7.35 }]) {
           const response = await fetch(`${BASE_URL}/api/attendance/${endpoint}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Cookie: cookieBudi },
+            headers: { 'Content-Type': 'application/json', Cookie: cookieGuru },
             body: JSON.stringify({ token: 'test', location }),
           });
           assert(response.status === 403, `${endpoint} harus menolak lokasi yang tidak valid`);
@@ -208,7 +208,7 @@ async function runTests() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Cookie: cookieBudi,
+          Cookie: cookieGuru,
         },
         body: JSON.stringify({
           token: qrBody.data.token,
@@ -236,7 +236,7 @@ async function runTests() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Cookie: cookieBudi,
+          Cookie: cookieGuru,
         },
         body: JSON.stringify({
           token: "FAKE_EXPIRED_OR_INVALID_TOKEN_999",
@@ -271,7 +271,7 @@ async function runTests() {
     await test("Test 7: RBAC dashboard admin", async () => {
       const employeeResponse = await fetch(`${BASE_URL}/api/admin/dashboard`, {
         headers: {
-          Cookie: cookieBudi,
+          Cookie: cookieGuru,
         },
       });
 
@@ -335,7 +335,7 @@ async function runTests() {
     await test("Test 9: CRUD ditolak untuk karyawan biasa", async () => {
       const response = await fetch(`${BASE_URL}/api/admin/employees`, {
         headers: {
-          Cookie: cookieBudi,
+          Cookie: cookieGuru,
         },
       });
 
@@ -452,6 +452,55 @@ async function runTests() {
       assert(
         response.status === 409 && body.success === false,
         "Email yang sudah dipakai harus ditolak dengan HTTP 409",
+      );
+    });
+
+    // TEST 12a: REKAP BULANAN PER PEGAWAI (filter employeeId)
+    await test("Test 12a: rekap bulanan bisa difilter per pegawai", async () => {
+      const month = new Date().toISOString().slice(0, 7);
+      const getMonthly = (query) => fetch(`${BASE_URL}/api/admin/attendance/monthly?month=${month}${query}`, {
+        headers: { Cookie: cookieAdmin },
+      });
+
+      const all = await readJson(await getMonthly(""));
+      assert(all.success && all.data.length >= 2, "rekap semua pegawai harus memuat banyak orang");
+
+      const target = all.data[0];
+      const one = await readJson(await getMonthly(`&employeeId=${target.id}`));
+      assert(one.success && one.data.length === 1, "filter employeeId harus mengembalikan 1 pegawai");
+      assert(one.data[0].id === target.id, "pegawai yang dikembalikan harus sesuai permintaan");
+
+      const bad = await getMonthly("&employeeId=abc");
+      assert(bad.status === 400, "employeeId tidak valid harus 400");
+
+      const none = await readJson(await getMonthly("&employeeId=99999999"));
+      assert(none.success && none.data.length === 0, "pegawai tidak ada harus mengembalikan daftar kosong");
+
+      const noLogin = await fetch(`${BASE_URL}/api/admin/attendance/monthly?month=${month}&employeeId=${target.id}`);
+      assert(noLogin.status === 401 || noLogin.status === 403, "tanpa login harus ditolak");
+    });
+
+    // TEST 12b: NIK DUPLIKAT (huruf besar/kecil dianggap sama)
+    await test("Test 12b: NIK duplikat dengan huruf berbeda ditolak", async () => {
+      assert(testEmployeeId, "Test pembuatan karyawan harus berhasil lebih dahulu");
+
+      const response = await fetch(`${BASE_URL}/api/admin/employees`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieAdmin },
+        body: JSON.stringify({
+          employeeNumber: testEmployeeNumber.toLowerCase(),
+          name: "Duplikat NIK",
+          email: `nik-dobel-${Date.now()}@example.test`,
+          departmentId: 1,
+          position: "Guru Pengujian",
+          initialPassword: "TempPass123!",
+        }),
+      });
+
+      const body = await readJson(response);
+      assert(
+        response.status === 409 && body.success === false,
+        "NIK yang sama (beda huruf) harus ditolak dengan HTTP 409",
       );
     });
 
@@ -669,7 +718,7 @@ async function runTests() {
 
     await test("Leave: guru mengajukan izin valid (PENDING)", async () => {
       const { res, body } = await postLeave(
-        cookieBudi,
+        cookieGuru,
         leaveForm({
           leaveType: "IZIN",
           startDate: "2030-01-10",
@@ -688,7 +737,7 @@ async function runTests() {
 
     await test("Leave: rentang tanggal tumpang tindih ditolak (409)", async () => {
       const { res } = await postLeave(
-        cookieBudi,
+        cookieGuru,
         leaveForm({
           leaveType: "IZIN",
           startDate: "2030-01-11",
@@ -701,7 +750,7 @@ async function runTests() {
 
     await test("Leave: tanggal selesai sebelum tanggal mulai ditolak (400)", async () => {
       const { res } = await postLeave(
-        cookieBudi,
+        cookieGuru,
         leaveForm({
           leaveType: "CUTI",
           startDate: "2030-03-10",
@@ -714,7 +763,7 @@ async function runTests() {
 
     await test("Leave: SAKIT tanpa lampiran ditolak (400)", async () => {
       const { res } = await postLeave(
-        cookieBudi,
+        cookieGuru,
         leaveForm({
           leaveType: "SAKIT",
           startDate: "2030-02-01",
@@ -727,7 +776,7 @@ async function runTests() {
 
     await test("Leave: lampiran bukan JPG/PNG/PDF ditolak (400)", async () => {
       const { res } = await postLeave(
-        cookieBudi,
+        cookieGuru,
         leaveForm(
           {
             leaveType: "SAKIT",
@@ -747,7 +796,7 @@ async function runTests() {
 
     await test("Leave: file palsu (bertipe PNG tapi isinya teks) ditolak (400)", async () => {
       const { res } = await postLeave(
-        cookieBudi,
+        cookieGuru,
         leaveForm(
           {
             leaveType: "SAKIT",
@@ -767,7 +816,7 @@ async function runTests() {
 
     await test("Leave: SAKIT dengan PNG valid diterima (201)", async () => {
       const { res, body } = await postLeave(
-        cookieBudi,
+        cookieGuru,
         leaveForm(
           {
             leaveType: "SAKIT",
@@ -814,13 +863,13 @@ async function runTests() {
       );
 
       const resGuru = await fetch(`${BASE_URL}/api/admin/leave`, {
-        headers: { Cookie: cookieBudi },
+        headers: { Cookie: cookieGuru },
       });
       assert(resGuru.status === 403, `Guru harus 403, dapat ${resGuru.status}`);
     });
 
     await test("Leave: admin mengunduh lampiran, pemilik juga bisa", async () => {
-      for (const cookie of [cookieAdmin, cookieBudi]) {
+      for (const cookie of [cookieAdmin, cookieGuru]) {
         const res = await fetch(
           `${BASE_URL}/api/attendance/leave/${sickLeaveId}/attachment`,
           { headers: { Cookie: cookie } },
@@ -866,7 +915,7 @@ async function runTests() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Cookie: cookieBudi,
+          Cookie: cookieGuru,
         },
         body: JSON.stringify({ token: qrBody.data.token, location: testLocation() }),
       });
@@ -886,7 +935,7 @@ async function runTests() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Cookie: cookieBudi,
+          Cookie: cookieGuru,
         },
         body: JSON.stringify({
           employee_id: testEmployeeId,

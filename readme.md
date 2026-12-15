@@ -250,19 +250,31 @@ audit_logs (id, employee_id, action, ip_address, user_agent, metadata, created_a
 
 ---
 
-## 👥 9. Akun Demo untuk Pengujian
+## 👥 9. Data Guru & Tendik dan Akun Demo
 
-Semua akun di bawah ini telah disemai (*seeded*) dengan kata sandi default: **`password123`**:
+Saat database pertama kali dibuat (`npm run migrate`), sistem mengisi **25 guru & tendik SMP Alfalah Assalam TA 2026/2027** (daftar ada di `db/seed_data.js`) ditambah 1 akun administrator. **Semua akun memakai kata sandi awal yang sama: `password123`** (ubah lewat `SEED_DEFAULT_PASSWORD` di `.env` sebelum database dibuat, atau per akun lewat Dashboard Admin → Pegawai → **Reset Password**).
 
-| Peran | NIK / Email | Nama Karyawan | Jabatan / Unit |
+**Cara login:** isi kolom *NIK / Email* dengan **ID Number** (contoh `006/SPALFASS`, huruf besar/kecil bebas) atau dengan email.
+
+Tombol **Akun demo** di halaman login mengisi otomatis tiga akun berikut:
+
+| Peran | NIK / Email | Nama | Jabatan |
 | :--- | :--- | :--- | :--- |
-| **Administrator HR** | `admin@company.com` | Administrator HR | Kepala Bagian SDM |
-| **Guru (Pegawai)** | `budi@company.com` | Budi Santoso | Guru Matematika |
-| **Guru (Pegawai)** | `siti@company.com` | Siti Rahma | Guru Bahasa Indonesia |
-| **Guru (Pegawai)** | `andi@company.com` | Andi Pratama | Guru IPA Terpadu |
-| **Staf (Pegawai)** | `rina@company.com` | Rina Amelia | Staf Administrasi (TU) |
-| **Staf (Pegawai)** | `fajar@company.com` | Fajar Nugraha | Koordinator Sarpras & IT |
-| **Guru (Pegawai)** | `doni@company.com` | Doni Saputra | Guru Olahraga (PJOK) |
+| **Administrator** | `admin@company.com` | Administrator | Admin Presensi |
+| **Guru (Pegawai)** | `006/SPALFASS` | Siti Maftuchah, S.Pd. | Guru Bahasa Inggris |
+| **Guru (Pegawai)** | `012/SPALFASS` | Eko Hari Purnomo, S.Pd. | Guru Ilmu Pengetahuan Alam |
+
+Catatan:
+- Email guru & tendik hanyalah penanda (`001@spalfass.local` dst.) karena data sumber tidak memuat email. Ubah lewat Dashboard Admin → Pegawai → Edit bila diperlukan.
+- Tiap akun lain tetap bisa login dengan ID Number-nya (`001/SPALFASS` … `025/SPALFASS`).
+- Contoh absensi hari ini untuk layar TV (6 orang, bukan akun demo) bisa dimatikan dengan `SEED_SAMPLE_ATTENDANCE=false`.
+- **Mengganti data dummy lama pada database yang sudah ada:** seeder hanya berjalan pada database kosong. **Hentikan server lebih dulu** (database tertanam hanya boleh dibuka satu proses; menjalankannya saat server hidup bisa merusak data, sehingga perintah ditolak otomatis), lalu:
+  - Lokal: hentikan `npm start`, jalankan `npm run reseed`, lalu `npm start` lagi.
+  - Docker (cara termudah, data lama langsung diganti): `docker compose down -v` lalu `docker compose up -d --build`.
+  - Docker (tanpa menghapus volume): `docker compose down`, `docker compose run --rm absensi npm run reseed`, `docker compose up -d`.
+
+  **Semua cara ini menghapus semua pegawai, absensi, izin, sesi, dan audit log.** Gunakan `--build` agar kode terbaru ikut masuk ke image.
+- Sebelum dipakai sungguhan: ganti kata sandi akun admin dan hapus blok "Akun demo" di `public/login.html`, karena tombol tersebut menampilkan kata sandi di halaman login.
 
 ---
 
@@ -306,7 +318,7 @@ Docker menggunakan database PGlite terpisah dari folder `data` di Windows. Data 
    docker compose up -d --build
    docker compose logs -f absensi
    ```
-   Setelah server siap, buka http://localhost:1116. Hentikan tampilan log dengan Ctrl+C; container tetap berjalan. Akun demo awal: `admin@company.com` / `password123`.
+   Setelah server siap, buka http://localhost:1116. Hentikan tampilan log dengan Ctrl+C; container tetap berjalan. Akun demo awal: `admin@company.com` / `password123` (daftar lengkap di bagian 9).
 4. Untuk menghentikan atau menjalankan kembali:
    ```powershell
    docker compose down

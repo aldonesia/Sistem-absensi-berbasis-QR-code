@@ -625,6 +625,8 @@ textarea.form-control {
 .monthly-heading p, .monthly-legend, .monthly-message { color: #52665a; font-size: .8rem; line-height: 1.5; }
 .monthly-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .monthly-actions label { font-size: .85rem; font-weight: 700; }
+.monthly-actions select.filter-control { min-width: 220px; max-width: 100%; }
+.monthly-table .btn-zip { padding: 3px 9px; font-size: .7rem; white-space: nowrap; }
 .monthly-legend, .monthly-message { margin: 8px 24px; }
 .monthly-scroll { overflow-x: auto; padding-bottom: 6px; }
 .monthly-table { border-collapse: separate; border-spacing: 0; font-size: .8rem; width: max-content; min-width: 100%; }
