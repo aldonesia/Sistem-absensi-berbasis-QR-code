@@ -94,11 +94,6 @@
         }
 
         const user = authData.user;
-        if (user.role === 'ADMIN') {
-          window.location.href = '/admin';
-          return;
-        }
-
         // 2. Minta lokasi sebelum mengirim presensi.
         document.querySelector('#loadingState p').textContent = 'Memeriksa lokasi perangkat. Izinkan akses lokasi jika diminta.';
         const location = await getAttendanceLocation();

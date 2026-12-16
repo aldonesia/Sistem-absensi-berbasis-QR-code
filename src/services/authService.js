@@ -97,7 +97,8 @@ export async function login(identifier, password, clientInfo = {}) {
       department_name: employee.department_name,
       department_code: employee.department_code,
       position: employee.position,
-      role: employee.role
+      role: employee.role,
+      admin_access: employee.admin_access
     },
     rawSessionToken,
     expiresAt
@@ -111,7 +112,7 @@ export async function verifySession(rawSessionToken) {
 
   const query = `
     SELECT s.id as session_id, s.expires_at, s.revoked_at,
-           e.id, e.employee_number, e.name, e.email, e.role, e.position, e.status,
+           e.id, e.employee_number, e.name, e.email, e.role, e.admin_access, e.position, e.status,
            d.name as department_name, d.code as department_code
     FROM sessions s
     JOIN employees e ON s.employee_id = e.id
@@ -138,6 +139,7 @@ export async function verifySession(rawSessionToken) {
     name: row.name,
     email: row.email,
     role: row.role,
+    admin_access: row.admin_access,
     position: row.position,
     department_name: row.department_name,
     department_code: row.department_code

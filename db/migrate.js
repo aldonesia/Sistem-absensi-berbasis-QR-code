@@ -76,7 +76,7 @@ async function runMigration() {
   // 1b. Reseed: kosongkan seluruh data agar diganti data awal
   if (RESEED) {
     await db.query(`
-      TRUNCATE TABLE audit_logs, leave_requests, attendance, sessions,
+      TRUNCATE TABLE access_migrations, audit_logs, leave_requests, attendance, sessions,
                      qr_tokens, employees, departments
       RESTART IDENTITY CASCADE
     `);
@@ -147,6 +147,25 @@ async function runMigration() {
     }
   } else {
     console.log('ℹ Data seeder sudah tersedia sebelumnya.');
+  }
+
+  // Tandai setiap penetapan awal secara terpisah agar hak yang dicabut
+  // tidak diberikan kembali saat migrasi berikutnya.
+  const assignments = [
+    ['025/SPALFASS', 'Andhika Sholehudin Dewantara, S.Sos.', 'SUPER_ADMIN'],
+    ['001/SPALFASS', "Muhammad Ma'ruf, M.Pd.", 'ADMIN'],
+    ['002/SPALFASS', 'Arik Indrayani, S.Si, M.Pd.', 'ADMIN'],
+    ['003/SPALFASS', 'Ahmad Farhan Ahshoni, S.Pd.', 'ADMIN'],
+    ['004/SPALFASS', 'Imam Hanafi, M.Pd.', 'ADMIN']
+  ];
+  for (const [number, name, access] of assignments) {
+    const key = `initial_admin_access_v1:${number}`;
+    const done = await db.query('SELECT name FROM access_migrations WHERE name = $1', [key]);
+    if (done.rows.length) continue;
+    const match = await db.query("SELECT id FROM employees WHERE UPPER(employee_number) = UPPER($1) AND LOWER(TRIM(name)) = LOWER(TRIM($2)) AND role = 'EMPLOYEE'", [number, name]);
+    if (!match.rows.length) continue;
+    await db.query('UPDATE employees SET admin_access = $1 WHERE id = $2 AND admin_access IS NULL', [access, match.rows[0].id]);
+    await db.query('INSERT INTO access_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [key]);
   }
 
   console.log('--- Migrasi Selesai Sukses ---');

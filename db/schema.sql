@@ -102,3 +102,6 @@ CREATE TABLE IF NOT EXISTS leave_requests (
 
 CREATE INDEX IF NOT EXISTS idx_leave_employee ON leave_requests(employee_id);
 CREATE INDEX IF NOT EXISTS idx_leave_status ON leave_requests(status);
+-- Hak administratif terpisah dari peran pegawai.
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS admin_access VARCHAR(20);
+CREATE TABLE IF NOT EXISTS access_migrations (name VARCHAR(100) PRIMARY KEY);

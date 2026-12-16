@@ -46,13 +46,6 @@ async function checkAuthSession() {
     const data = await res.json();
 
     if (data.success && data.user) {
-      if (data.user.role === 'ADMIN') {
-        if (typeof stopCamera === 'function') {
-          stopCamera();
-        }
-        window.location.replace('/admin');
-        return;
-      }
       currentUser = data.user;
       userAvatar.textContent = currentUser.name.charAt(0);
       userName.textContent = currentUser.name;
@@ -62,6 +55,9 @@ async function checkAuthSession() {
           Logout
         </button>
       `;
+      if (['ADMIN', 'SUPER_ADMIN'].includes(currentUser.admin_access)) {
+        sessionAction.insertAdjacentHTML('afterbegin', '<a href="/admin" class="btn btn-accent" style="margin-right:8px;">Dashboard</a>');
+      }
       loginWarningAlert.style.display = 'none';
       await loadTodayStatus();
     } else {

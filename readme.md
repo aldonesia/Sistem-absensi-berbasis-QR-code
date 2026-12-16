@@ -339,3 +339,11 @@ docker compose logs -f absensi
 ```
 
 Jalankan kembali `docker build -t ium-absensi .` diikuti `docker compose up -d --no-build` setelah mengubah kode. Jika port 1116 sudah digunakan aplikasi lain, hentikan aplikasi tersebut atau ubah `PORT` dan `APP_URL` di `.env` sebelum menjalankan ulang Compose.
+
+## Hak akses admin dan super admin
+
+Hak pemantauan disimpan terpisah dari identitas pegawai agar pimpinan tetap dapat absen dan mengajukan izin. Migrasi menetapkan akses awal berdasarkan kecocokan NIK dan nama: `025/SPALFASS` (Andhika) sebagai super admin; `001/SPALFASS` sampai `004/SPALFASS` sebagai admin pemantau. Migrasi hanya memperbarui akun yang cocok, tanpa menghapus data atau mengganti kata sandi. Jika akun belum ada atau namanya berbeda, penetapan dilakukan setelah datanya sesuai dan migrasi dijalankan kembali. Hak yang telah dicabut tidak ditambahkan kembali oleh migrasi.
+
+Super admin mengelola pegawai, hak admin pemantau, absensi manual, audit, dan verifikasi izin. Admin pemantau dapat melihat dan mengunduh laporan serta melihat status izin, tetapi tidak dapat mengubah data, meninjau audit, melihat alasan/lampiran izin orang lain, atau memutuskan izin. Semua akun tersebut tetap dapat membuka `/scan` untuk absensi dan izin pribadi. Dashboard memperbarui data setiap 30 detik saat tab terbuka.
+
+Akun demo `ADMIN01` lama tidak lagi memiliki hak administratif. Untuk menggunakan perubahan, hentikan server dan jalankan `npm run migrate` sebelum `npm start`; pada Docker, bangun ulang image dan buat ulang container agar migrasi berjalan saat startup. Tidak perlu menjalankan `reseed`. Pastikan akun Andhika tersedia dan kata sandinya diketahui sebelum memperbarui sistem. Seeder baru tetap menggunakan kata sandi awal yang sama jika `SEED_DEFAULT_PASSWORD` tidak diatur; ganti kata sandi tiap akun sebelum penggunaan nyata.

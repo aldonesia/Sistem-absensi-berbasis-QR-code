@@ -280,7 +280,7 @@ async function runTests() {
         "Karyawan biasa harus mendapat HTTP 403",
       );
 
-      const result = await login("admin@company.com", "password123");
+      const result = await login("025/SPALFASS", "password123");
 
       assert(
         result.response.ok && result.body.success === true,
@@ -291,6 +291,26 @@ async function runTests() {
         result.cookie.includes("absensi_session"),
         "Cookie admin harus tersedia",
       );
+
+      assert(result.body.user.admin_access === 'SUPER_ADMIN', 'Andhika harus menjadi super admin');
+      const monitor = await login('001/SPALFASS', 'password123');
+      assert(monitor.body.user.admin_access === 'ADMIN', 'Kepala sekolah harus menjadi admin pemantau');
+      const monitorHeaders = { Cookie: monitor.cookie };
+      const monitorDashboard = await fetch(`${BASE_URL}/api/admin/dashboard`, { headers: monitorHeaders });
+      assert(monitorDashboard.status === 200, 'Admin pemantau harus dapat melihat dashboard');
+      const monitorLeave = await fetch(`${BASE_URL}/api/admin/leave`, { headers: monitorHeaders });
+      assert(monitorLeave.status === 200, 'Admin pemantau harus dapat melihat status izin');
+      const blockedUrls = ['/api/admin/employees', '/api/admin/audit-logs'];
+      for (const url of blockedUrls) {
+        const blocked = await fetch(`${BASE_URL}${url}`, { headers: monitorHeaders });
+        assert(blocked.status === 403, `Admin pemantau harus ditolak dari ${url}`);
+      }
+      for (const [url, method] of [['/api/admin/leave/1/status', 'PUT'], ['/api/admin/attendance/manual', 'POST'], ['/api/admin/employees/1/admin-access', 'PATCH']]) {
+        const blocked = await fetch(`${BASE_URL}${url}`, { method, headers: { ...monitorHeaders, 'Content-Type': 'application/json' }, body: '{}' });
+        assert(blocked.status === 403, `Admin pemantau tidak boleh mengubah ${url}`);
+      }
+      const ownAttendance = await fetch(`${BASE_URL}/api/attendance/today`, { headers: monitorHeaders });
+      assert(ownAttendance.status === 200, 'Admin pemantau tetap dapat mengakses absensinya');
 
       cookieAdmin = result.cookie;
 

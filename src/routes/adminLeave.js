@@ -1,5 +1,5 @@
 import express from "express";
-import { requireAdmin } from "../middlewares/authMiddleware.js";
+import { requireAdmin, requireSuperAdmin } from "../middlewares/authMiddleware.js";
 import { getDb } from "../../db/index.js";
 
 const router = express.Router();
@@ -92,7 +92,7 @@ router.get("/", async (req, res) => {
 
     return res.json({
       success: true,
-      data: result.rows,
+      data: req.user.admin_access === 'SUPER_ADMIN' ? result.rows : result.rows.map(({ reason, has_attachment, ...row }) => row),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   } catch (error) {
@@ -112,7 +112,8 @@ router.get("/:id", async (req, res) => {
     if (!result.rows.length)
       return fail(res, 404, "Pengajuan tidak ditemukan.");
 
-    return res.json({ success: true, data: result.rows[0] });
+    const { reason, has_attachment, ...summary } = result.rows[0];
+    return res.json({ success: true, data: req.user.admin_access === 'SUPER_ADMIN' ? result.rows[0] : summary });
   } catch (error) {
     console.error("[LEAVE_ADMIN_DETAIL_ERROR]", error);
     return fail(res, 500, "Gagal memuat detail pengajuan.");
@@ -121,7 +122,7 @@ router.get("/:id", async (req, res) => {
 
 // PUT /api/admin/leave/:id/status
 // Body: { "status": "APPROVED" | "REJECTED", "note": "..." }  (note wajib saat REJECTED)
-router.put("/:id/status", async (req, res) => {
+router.put("/:id/status", requireSuperAdmin, async (req, res) => {
   try {
     const id = positiveId(req.params.id);
     if (!id) return fail(res, 400, "ID pengajuan tidak valid.");

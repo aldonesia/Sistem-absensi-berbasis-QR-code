@@ -34,12 +34,18 @@ export function requireAdmin(req, res, next) {
       message: 'Sesi login diperlukan.'
     });
   }
-  if (req.user.role !== 'ADMIN') {
+  if (!['ADMIN', 'SUPER_ADMIN'].includes(req.user.admin_access)) {
     return res.status(403).json({
       success: false,
       error: 'FORBIDDEN',
       message: 'Akses ditolak. Fitur ini khusus untuk Administrator SDM.'
     });
   }
+  next();
+}
+
+export function requireSuperAdmin(req, res, next) {
+  if (!req.user) return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Sesi login diperlukan.' });
+  if (req.user.admin_access !== 'SUPER_ADMIN') return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'Akses khusus super admin.' });
   next();
 }

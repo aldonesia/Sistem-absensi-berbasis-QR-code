@@ -63,15 +63,12 @@ app.get("/display", (req, res) => {
 });
 
 app.get(["/scan", "/scan.html"], (req, res) => {
-  if (req.user && req.user.role === "ADMIN") {
-    return res.redirect("/admin");
-  }
   res.sendFile(path.join(publicDir, "scan.html"));
 });
 
 app.get(["/login", "/login.html"], (req, res) => {
   if (req.user) {
-    if (req.user.role === "ADMIN") {
+    if (['ADMIN', 'SUPER_ADMIN'].includes(req.user.admin_access)) {
       return res.redirect("/admin");
     }
     return res.redirect("/scan");
@@ -83,7 +80,7 @@ app.get(["/admin", "/admin.html"], (req, res) => {
   if (!req.user) {
     return res.redirect("/login?redirect=/admin");
   }
-  if (req.user.role !== "ADMIN") {
+  if (!['ADMIN', 'SUPER_ADMIN'].includes(req.user.admin_access)) {
     return res.redirect("/scan");
   }
   res.sendFile(path.join(publicDir, "admin.html"));
@@ -91,9 +88,6 @@ app.get(["/admin", "/admin.html"], (req, res) => {
 
 // Scan QR melalui kamera HP (/a/:token)
 app.get("/a/:token", (req, res) => {
-  if (req.user && req.user.role === "ADMIN") {
-    return res.redirect("/admin");
-  }
   res.sendFile(path.join(publicDir, "attend.html"));
 });
 

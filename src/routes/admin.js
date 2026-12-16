@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAdmin } from '../middlewares/authMiddleware.js';
+import { requireAdmin, requireSuperAdmin } from '../middlewares/authMiddleware.js';
 import { getDb } from '../../db/index.js';
 import { getLocalDateString, isWorkingDay } from '../utils/time.js';
 import config from '../config.js';
@@ -563,7 +563,7 @@ router.get('/departments', async (req, res) => {
  * Log Audit Keamanan
  * Bab 23.5 & Bab 29
  */
-router.get('/audit-logs', async (req, res) => {
+router.get('/audit-logs', requireSuperAdmin, async (req, res) => {
   try {
     const db = await getDb();
 
@@ -676,7 +676,7 @@ function isRealDate(value) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-router.post('/attendance/manual', async (req, res) => {
+router.post('/attendance/manual', requireSuperAdmin, async (req, res) => {
   const fail = (status, message) =>
     res.status(status).json({ success: false, message });
 

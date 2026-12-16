@@ -1,12 +1,12 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import { getDb } from "../../db/index.js";
-import { requireAdmin } from "../middlewares/authMiddleware.js";
+import { requireSuperAdmin } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
 // Semua endpoint di file ini hanya boleh diakses admin.
-router.use(requireAdmin);
+router.use(requireSuperAdmin);
 
 const EMPLOYEE_COLUMNS = `
   id,
@@ -16,6 +16,7 @@ const EMPLOYEE_COLUMNS = `
   department_id,
   position,
   role,
+  admin_access,
   status,
   created_at,
   updated_at
@@ -198,6 +199,7 @@ router.get("/", async (req, res) => {
          d.code AS department_code,
          e.position,
          e.role,
+         e.admin_access,
          e.status,
          e.created_at,
          e.updated_at
@@ -453,6 +455,28 @@ router.patch("/:id", async (req, res) => {
 
     console.error("[EMPLOYEE_UPDATE_ERROR]", error.message);
     return fail(res, 500, "Gagal memperbarui data pegawai.");
+  }
+});
+
+// Hanya super admin boleh memberikan atau mencabut akses pemantau.
+router.patch('/:id/admin-access', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const access = req.body?.admin_access;
+    if (!Number.isSafeInteger(id) || id < 1 || ![null, 'ADMIN'].includes(access)) {
+      return fail(res, 400, 'Hak akses tidak valid.');
+    }
+    const db = await getDb();
+    const result = await db.query(
+      `UPDATE employees SET admin_access = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2 AND role = 'EMPLOYEE' AND (admin_access IS NULL OR admin_access = 'ADMIN')
+       RETURNING id, name, admin_access`, [access, id]);
+    if (!result.rows.length) return fail(res, 404, 'Pegawai tidak ditemukan atau akses super admin tidak dapat diubah.');
+    await writeAudit(db, req, access === 'ADMIN' ? 'GRANT_ADMIN_ACCESS' : 'REVOKE_ADMIN_ACCESS', id);
+    return res.json({ success: true, data: result.rows[0] });
+  } catch (error) {
+    console.error('[ADMIN_ACCESS_ERROR]', error.message);
+    return fail(res, 500, 'Gagal mengubah hak akses.');
   }
 });
 

@@ -235,7 +235,7 @@ router.get("/:id/attachment", requireAuth, async (req, res) => {
     if (
       !row ||
       !row.attachment_path ||
-      (req.user.role !== "ADMIN" && row.employee_id !== req.user.id)
+      (req.user.admin_access !== 'SUPER_ADMIN' && row.employee_id !== req.user.id)
     ) {
       return fail(res, 404, "Lampiran tidak ditemukan.");
     }

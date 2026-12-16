@@ -3,6 +3,7 @@
  */
 
 let currentAttendanceData = [];
+let currentAdminAccess = null;
 
 // Di HP baris tampil sebagai kartu yang tinggi, jadi halamannya dibuat lebih pendek
 const ATTENDANCE_PAGE_SIZE =
@@ -139,9 +140,9 @@ async function checkAdminAuth() {
     if (
       !data.success ||
       !data.user ||
-      data.user.role !== 'ADMIN'
+      !['ADMIN', 'SUPER_ADMIN'].includes(data.user.admin_access)
     ) {
-      if (data.success && data.user && data.user.role !== 'ADMIN') {
+      if (data.success && data.user && !['ADMIN', 'SUPER_ADMIN'].includes(data.user.admin_access)) {
         window.location.href = '/scan';
         return;
       }
@@ -149,6 +150,12 @@ async function checkAdminAuth() {
       return;
     }
 
+    currentAdminAccess = data.user.admin_access;
+    if (currentAdminAccess !== 'SUPER_ADMIN') {
+      for (const id of ['tabBtnEmployees', 'tabBtnAudit', 'manualAttendanceButton']) {
+        const element = document.getElementById(id); if (element) { element.hidden = true; element.style.display = 'none'; }
+      }
+    }
     if (adminName) {
       adminName.textContent = data.user.name;
     }
@@ -186,7 +193,7 @@ async function initDashboard() {
   }
 
   await loadDepartments();
-  await loadEmployeeDepartments();
+  if (currentAdminAccess === 'SUPER_ADMIN') await loadEmployeeDepartments();
   await loadDashboardMetrics();
   await loadAttendanceTable();
   document.getElementById('monthlyMonth').value = today.slice(0, 7);
@@ -866,7 +873,7 @@ function renderAttendanceTable(list) {
 
           <!-- AKSI -->
           <td style="text-align: center;">
-            ${isInactiveRow(item)
+            ${currentAdminAccess !== 'SUPER_ADMIN' || isInactiveRow(item)
               ? '<span style="color:#94a3b8;">-</span>'
               : `<button type="button"
                     class="btn btn-sm btn-outline js-manual-edit"
@@ -1370,6 +1377,8 @@ async function loadEmployees() {
                 onclick="editEmployee(${id})">
                 Edit
               </button>
+
+              ${emp.admin_access === 'SUPER_ADMIN' ? '<span>Super admin</span>' : `<button type="button" class="btn btn-outline" onclick="setEmployeeAdminAccess(${id}, ${emp.admin_access === 'ADMIN' ? 'false' : 'true'})">${emp.admin_access === 'ADMIN' ? 'Cabut akses admin' : 'Jadikan admin'}</button>`}
 
               <button
                 class="btn btn-outline"
@@ -2207,7 +2216,7 @@ async function loadAdminLeave() {
 
 
         const actions =
-          item.status === 'PENDING'
+          currentAdminAccess === 'SUPER_ADMIN' && item.status === 'PENDING'
 
             ? `
               <button
@@ -3709,3 +3718,22 @@ document.getElementById('monthlyTable').addEventListener('click', event => {
 document.getElementById('zipShortcut').addEventListener('click', () => {
   setTimeout(() => document.getElementById('monthlyEmployee').focus({ preventScroll: true }), 400);
 });
+
+setInterval(() => {
+  if (document.hidden || !currentAdminAccess || document.getElementById('tabContentAttendance').style.display === 'none') return;
+  loadDashboardMetrics();
+  loadAttendanceTable();
+}, 30000);
+
+async function setEmployeeAdminAccess(id, grant) {
+  if (!confirm(grant ? 'Berikan akses admin pemantau kepada pegawai ini?' : 'Cabut akses admin pemantau dari pegawai ini?')) return;
+  try {
+    const response = await fetch(`/api/admin/employees/${id}/admin-access`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ admin_access: grant ? 'ADMIN' : null })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'Gagal mengubah hak akses.');
+    await loadEmployees();
+  } catch (error) { alert(error.message); }
+}
