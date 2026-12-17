@@ -95,7 +95,7 @@ Lokasi sekolah dikonfigurasi melalui `SCHOOL_LATITUDE`, `SCHOOL_LONGITUDE`, dan 
 - **Batas Jam Masuk**: `07:00:00 WIB` (Waktu Server).
   $$\text{check\_in\_time} \le \text{07:00:00} \implies \mathbf{ON\_TIME} \text{ (Tepat Waktu)}$$
   $$\text{check\_in\_time} > \text{07:00:00} \implies \mathbf{LATE} \text{ (Terlambat)}$$
-- **Akhir Presensi Masuk**: QR masuk ditutup mulai pukul `07:30:00 WIB`; mulai saat itu hingga sebelum `15:00:00 WIB` QR tidak ditampilkan.
+- **Akhir Presensi Masuk**: QR tetap terlihat setelah pukul `07:30:00 WIB`, tetapi scan masuk setelah pukul 07:30:00 ditolak. Mulai pukul 15:00 QR digunakan untuk absensi pulang.
 
 ### B. Absensi Pulang (Check-Out)
 - **Jam Dibuka**: Mulai pukul `15:00:00 WIB`.

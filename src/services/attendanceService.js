@@ -11,6 +11,16 @@ export function getCheckInStatus(timeStr) {
   return timeStr <= config.checkInLimit ? 'ON_TIME' : 'LATE';
 }
 
+export function isCheckInClosed(timeStr) {
+  return timeStr > config.checkInEnd;
+}
+
+function checkInClosedError() {
+  const error = new Error(`Absensi masuk sudah ditutup setelah pukul ${config.checkInEnd.substring(0, 5)} WIB. Silakan hubungi admin.`);
+  error.name = 'CheckInClosedError';
+  return error;
+}
+
 /**
  * Ambil karyawan aktif atau lempar error yang aman ditampilkan.
  */
@@ -54,8 +64,8 @@ export async function processCheckIn(employeeId, qrToken, clientInfo = {}) {
   // 1. Cek Karyawan
   const employee = await getActiveEmployee(db, employeeId);
 
-  if (timeStr >= config.checkInEnd) {
-    throw new Error(`Absensi masuk telah ditutup pukul ${config.checkInEnd.substring(0, 5)}. Silakan hubungi Admin.`);
+  if (isCheckInClosed(timeStr)) {
+    throw checkInClosedError();
   }
 
   // 2. Validasi token QR yang dapat dipakai bersama selama masih berlaku.
@@ -89,8 +99,8 @@ export async function processCheckIn(employeeId, qrToken, clientInfo = {}) {
     `, [employeeId, clientInfo.ip || null, clientInfo.userAgent || null, JSON.stringify({ time: timeStr, status })]);
 
     const motivationMessage = status === 'ON_TIME'
-      ? `Selamat bekerja, ${employee.name}! Absensi masuk berhasil dicatat pukul ${timeStr} (Tepat Waktu). Semangat beraktivitas dan berikan yang terbaik hari ini! 🌟💼`
-      : `Absensi masuk berhasil dicatat pukul ${timeStr} (Terlambat). Tetap semangat bekerja dan berikan yang terbaik hari ini! 💪`;
+      ? `Terima kasih sudah hadir tepat waktu, ${employee.name}. Semangat bekerja dan selamat menjalani hari!`
+      : `Absensi masuk tercatat terlambat pukul ${timeStr}. Tetap semangat, ${employee.name}, dan semoga harimu berjalan lancar.`;
 
     return {
       success: true,
@@ -236,8 +246,8 @@ export async function processUnifiedScan(employeeId, qrToken, clientInfo = {}) {
 
   // Skenario 3: Karyawan belum check-in hari ini
   // Jika sesi kedatangan berakhir, tolak pengguna yang belum check-in.
-  if (timeStr >= config.checkInEnd) {
-    throw new Error('Anda belum melakukan absensi masuk hari ini. Karena sesi kedatangan telah berakhir, silakan hubungi Admin untuk pencatatan absensi manual.');
+  if (isCheckInClosed(timeStr)) {
+    throw checkInClosedError();
   }
 
   // Jika masih dalam sesi kedatangan, otomatis proses Absensi Masuk

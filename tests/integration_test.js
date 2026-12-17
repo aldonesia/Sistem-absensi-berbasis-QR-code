@@ -125,15 +125,16 @@ async function runTests() {
       console.log(`  Token QR: ${body.data.token.substring(0, 12)}...`);
     });
 
-    await test('Endpoint tidak dapat memaksa QR ketika presensi ditutup', async () => {
+    await test('QR masuk tetap tersedia setelah batas lama 07.30', async () => {
       const originalEnd = config.checkInEnd;
       const originalCheckout = config.checkOutStart;
       try {
         config.checkInEnd = '00:00:00';
         config.checkOutStart = '23:59:59';
-        for (const suffix of ['current?type=CHECK_IN', 'live-display?type=CHECK_IN']) {
+        for (const suffix of ['current', 'live-display']) {
           const body = await readJson(await fetch(`${BASE_URL}/api/qr/${suffix}`));
-          assert(body.success && (body.data ?? body.qr) == null, 'QR harus tersembunyi di luar jadwal');
+          const qr = body.data ?? body.qr;
+          assert(body.success && qr?.type === 'CHECK_IN', 'QR masuk harus tetap tersedia hingga sesi pulang');
         }
       } finally {
         config.checkInEnd = originalEnd;

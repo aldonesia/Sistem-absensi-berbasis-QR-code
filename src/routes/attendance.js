@@ -39,6 +39,7 @@ router.post('/scan', requireAuth, requireAttendanceLocation, async (req, res) =>
   } catch (err) {
     return res.status(400).json({
       success: false,
+      ...(err.name === 'CheckInClosedError' ? { error: 'CHECK_IN_CLOSED' } : {}),
       message: safeMessage(err, 'Gagal memproses absensi. Silakan coba lagi.')
     });
   }

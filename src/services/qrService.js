@@ -14,13 +14,12 @@ let currentSlotCache = {
 
 /**
  * Mendapatkan jenis QR berdasarkan jam server saat ini
- * Sebelum 07.30: CHECK_IN; pukul 07.30–14.59: tutup; mulai 15.00: CHECK_OUT.
+ * QR masuk tersedia sampai sesi pulang dimulai; setelah itu QR pulang.
  */
 export function determineQrType(date = new Date()) {
   // Memakai zona waktu aplikasi, bukan zona waktu mesin server
   const time = getLocalTimeString(date);
   if (time >= config.checkOutStart) return 'CHECK_OUT';
-  if (time >= config.checkInEnd) return null;
   return 'CHECK_IN';
 }
 

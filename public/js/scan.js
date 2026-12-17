@@ -322,7 +322,7 @@ async function submitAttendance(token) {
     } else {
       showResultModal({
         type: 'error',
-        title: 'ABSENSI DITOLAK',
+        title: data.error === 'CHECK_IN_CLOSED' ? 'ABSENSI MASUK DITUTUP' : 'ABSENSI DITOLAK',
         name: currentUser.name,
         time: '--:--',
         statusText: '❌ Ditolak',

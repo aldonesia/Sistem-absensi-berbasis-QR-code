@@ -136,7 +136,7 @@
             message: attData.message
           });
         } else {
-          renderError('ABSENSI DITOLAK', attData.message, user.name);
+          renderError(attData.error === 'CHECK_IN_CLOSED' ? 'ABSENSI MASUK DITUTUP' : 'ABSENSI DITOLAK', attData.message, user.name);
         }
 
       } catch (err) {
