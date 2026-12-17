@@ -195,7 +195,7 @@ function stopCamera() {
   cameraStatusText.textContent = 'Kamera mati. Klik "Buka Kamera" untuk scan.';
 }
 
-// 4. Deteksi QR Code Otomatis Menggunakan BarcodeDetector API
+// 4. Deteksi QR memakai API browser dan jsQR sebagai cadangan.
 let barcodeDetector = null;
 if ('BarcodeDetector' in window) {
   try {
@@ -205,19 +205,52 @@ if ('BarcodeDetector' in window) {
   }
 }
 
+let lastFallbackScan = 0;
+let nativeScanInProgress = false;
+let frameWaitStarted = 0;
+
 async function detectQrLoop() {
   if (!isScanning || isProcessing) return;
 
-  if (barcodeDetector && cameraVideo.readyState === cameraVideo.HAVE_ENOUGH_DATA) {
-    try {
-      const barcodes = await barcodeDetector.detect(cameraVideo);
-      if (barcodes.length > 0) {
-        const rawValue = barcodes[0].rawValue;
-        handleDetectedPayload(rawValue);
-        return;
+  if (cameraVideo.readyState >= 2 && cameraVideo.videoWidth && cameraVideo.videoHeight) {
+    frameWaitStarted = 0;
+
+    // Jalankan pemindai cadangan lebih dulu: API bawaan pada beberapa browser
+    // bisa macet sehingga tidak boleh menghalangi pemrosesan frame berikutnya.
+    if (typeof window.jsQR === 'function' && Date.now() - lastFallbackScan >= 150) {
+      lastFallbackScan = Date.now();
+      try {
+        const scale = Math.min(1, 1280 / Math.max(cameraVideo.videoWidth, cameraVideo.videoHeight));
+        cameraCanvas.width = Math.max(1, Math.round(cameraVideo.videoWidth * scale));
+        cameraCanvas.height = Math.max(1, Math.round(cameraVideo.videoHeight * scale));
+        const context = cameraCanvas.getContext('2d', { willReadFrequently: true });
+        if (context) {
+          context.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+          const frame = context.getImageData(0, 0, cameraCanvas.width, cameraCanvas.height);
+          const result = window.jsQR(frame.data, frame.width, frame.height, { inversionAttempts: 'attemptBoth' });
+          if (result?.data) {
+            handleDetectedPayload(result.data);
+            return;
+          }
+        }
+      } catch (error) {
+        console.warn('Tidak dapat memproses frame kamera:', error);
       }
-    } catch (err) {
-      // Abaikan frame error sesaat
+    } else if (!barcodeDetector && typeof window.jsQR !== 'function') {
+      cameraStatusText.textContent = 'Pemindai QR tidak tersedia. Muat ulang halaman atau gunakan kamera bawaan HP.';
+      return;
+    }
+
+    if (barcodeDetector && !nativeScanInProgress) {
+      nativeScanInProgress = true;
+      Promise.resolve().then(() => barcodeDetector.detect(cameraVideo)).then(barcodes => {
+        if (isScanning && !isProcessing && barcodes[0]?.rawValue) handleDetectedPayload(barcodes[0].rawValue);
+      }).catch(() => { barcodeDetector = null; }).finally(() => { nativeScanInProgress = false; });
+    }
+  } else {
+    if (!frameWaitStarted) frameWaitStarted = Date.now();
+    if (Date.now() - frameWaitStarted >= 5000) {
+      cameraStatusText.textContent = 'Gambar kamera belum tersedia. Periksa izin kamera atau coba Balik Kamera.';
     }
   }
 

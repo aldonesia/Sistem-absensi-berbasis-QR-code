@@ -57,6 +57,11 @@ app.use("/api", (req, res) => {
 // Static files directory
 const publicDir = path.resolve(__dirname, "../public");
 
+// Library scanner disajikan lokal agar pemindaian tetap tersedia tanpa CDN.
+app.get('/vendor/jsqr.js', (req, res) => {
+  res.sendFile(path.resolve(__dirname, '../node_modules/jsqr/dist/jsQR.js'));
+});
+
 // Frontend Page Routing with Role-based Guards
 app.get("/display", (req, res) => {
   res.sendFile(path.join(publicDir, "display.html"));
