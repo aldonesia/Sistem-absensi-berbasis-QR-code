@@ -151,7 +151,7 @@
           </div>
 
           <div class="toolbar-actions" style="display: flex; gap: 8px; align-items: flex-end;">
-            <button onclick="applyFilters()" class="btn btn-primary" style="padding: 8px 16px; display: inline-flex; align-items: center; gap: 6px;">
+            <button type="button" id="attendanceSearchButton" onclick="applyFilters()" class="btn btn-primary" style="padding: 8px 16px; display: inline-flex; align-items: center; gap: 6px;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
               Cari
             </button>
@@ -179,7 +179,7 @@
       <section class="data-table-card monthly-report" aria-labelledby="monthlyTitle">
         <div class="monthly-heading">
           <div><h2 id="monthlyTitle">Rekap bulanan per pegawai</h2><p>Jam masuk ditampilkan untuk setiap tanggal. Kehadiran lengkap memerlukan scan masuk dan pulang.</p></div>
-          <div class="monthly-actions"><label for="monthlyMonth">Bulan</label><input id="monthlyMonth" class="filter-control" type="month"><label for="monthlyEmployee">Pegawai</label><select id="monthlyEmployee" class="filter-control"><option value="">Semua pegawai</option></select><button type="button" class="btn btn-primary" id="monthlyLoad">Tampilkan</button><button type="button" class="btn btn-outline" id="monthlyExport">Unduh ZIP semua pegawai</button></div>
+          <div class="monthly-actions"><label for="monthlyMonth">Bulan</label><input id="monthlyMonth" class="filter-control" type="month"><label for="monthlyEmployee">Pegawai</label><select id="monthlyEmployee" class="filter-control"><option value="">Semua pegawai</option></select><button type="button" class="btn btn-primary" id="monthlyLoad">Tampilkan</button><label for="monthlyFormat">Format</label><select id="monthlyFormat" class="filter-control" style="min-width:150px"><option value="pdf">PDF</option><option value="excel">Excel (.xlsx)</option><option value="csv">CSV</option><option value="all">Semua (PDF + Excel + CSV)</option></select><button type="button" class="btn btn-outline" id="monthlyExport">Unduh ZIP semua pegawai</button></div>
         </div>
         <p class="monthly-legend">Izin, sakit, dan cuti hanya dihitung jika disetujui. Tidak masuk dihitung jika salah satu atau kedua scan tidak ada pada hari kerja yang sudah berlalu. Tanggal mendatang, hari libur, dan hari ini yang belum absen tidak dihitung tidak masuk. Arahkan kursor pada sel kosong untuk melihat keterangannya.</p>
         <p id="monthlyMessage" class="monthly-message" role="status">Memuat rekap...</p>
@@ -252,7 +252,7 @@
             </select>
           </div>
 
-          <button class="btn btn-primary" onclick="loadEmployees()" style="display: inline-flex; align-items: center; gap: 6px;">
+          <button type="button" id="employeeSearchButton" class="btn btn-primary" onclick="searchEmployees()" style="display: inline-flex; align-items: center; gap: 6px;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             Cari
           </button>

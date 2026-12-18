@@ -2,11 +2,16 @@ import express from 'express';
 import { getCurrentQr } from '../services/qrService.js';
 import { getTop5Early, getTodayLiveFeed } from '../services/attendanceService.js';
 import config from '../config.js';
+import { requireAdmin } from '../middlewares/authMiddleware.js';
 
 const router = express.Router();
 
+// Token QR hanya boleh dilihat admin / super admin (layar presensi),
+// agar pegawai tidak bisa mengambilnya lewat API.
+router.use(requireAdmin);
+
 /**
- * Endpoint publik untuk polling token QR aktif (berubah setiap 5 detik)
+ * Endpoint untuk polling token QR aktif (khusus admin) (berubah setiap 5 detik)
  */
 router.get('/current', async (req, res) => {
   try {

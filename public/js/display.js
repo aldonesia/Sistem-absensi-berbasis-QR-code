@@ -22,6 +22,11 @@ const liveFeedList = document.getElementById('liveFeedList');
 async function fetchDisplayData() {
   try {
     const res = await fetch('/api/qr/live-display');
+    if (res.status === 401 || res.status === 403) {
+      // Sesi berakhir / bukan admin -> kembali ke login
+      window.location.replace('/login?redirect=/display');
+      return;
+    }
     const data = await res.json();
 
     if (!data.success) return;

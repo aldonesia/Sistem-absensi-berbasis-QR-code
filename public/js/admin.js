@@ -1133,6 +1133,13 @@ function renderAuditTable(logs) {
 let employeePage = 1;
 let employeeTotalPages = 1;
 
+// Tombol "Cari" pada tab Pegawai: selalu mulai dari halaman 1 agar hasil
+// pencarian tidak kosong ketika sebelumnya berada di halaman lain.
+function searchEmployees() {
+  employeePage = 1;
+  return loadEmployees();
+}
+
 
 async function loadEmployees() {
 
@@ -3170,6 +3177,17 @@ document
   );
 
 
+// Pencarian otomatis (debounce) saat mengetik di kolom cari
+function debounceSearch(fn, delay = 400) {
+  let timer;
+  return () => { clearTimeout(timer); timer = setTimeout(fn, delay); };
+}
+
+document.getElementById('employeeSearch')
+  ?.addEventListener('input', debounceSearch(searchEmployees));
+
+filterSearch?.addEventListener('input', debounceSearch(applyFilters));
+
 // =========================================================
 // 24. FILTER IZIN / SAKIT
 // =========================================================
@@ -3574,7 +3592,7 @@ async function loadMonthlyReport() {
         return `<td class="monthly-day monthly-${day.status.toLowerCase()}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${escapeHtml(time)}</td>`;
       }).join('');
       const totals = employee.totals;
-      return `<tr><th scope="row" class="monthly-name"><strong>${escapeHtml(employee.name)}</strong><small>${escapeHtml(employee.employee_number)}</small></th><td>${totals.present}</td><td>${totals.izin}</td><td>${totals.sakit}</td><td>${totals.cuti}</td><td>${totals.absent}</td><td><button type="button" class="btn btn-outline btn-zip" data-zip-employee="${escapeHtml(employee.id)}" title="Unduh ZIP laporan ${escapeHtml(employee.name)}">ZIP</button></td>${cells}</tr>`;
+      return `<tr><th scope="row" class="monthly-name"><strong>${escapeHtml(employee.name)}</strong><small>${escapeHtml(employee.employee_number)}</small></th><td>${totals.present}</td><td>${totals.izin}</td><td>${totals.sakit}</td><td>${totals.cuti}</td><td>${totals.absent}</td><td><button type="button" class="btn btn-outline btn-zip" data-zip-employee="${escapeHtml(employee.id)}" title="Unduh laporan ${escapeHtml(employee.name)}">Unduh</button></td>${cells}</tr>`;
     }).join('');
     table.innerHTML = `<thead><tr><th scope="col" class="monthly-name">Pegawai</th><th>Masuk</th><th>Izin</th><th>Sakit</th><th>Cuti</th><th>Tidak masuk</th><th>Unduh</th>${heading}</tr></thead><tbody>${rows}</tbody>`;
   } catch (error) {
@@ -3603,22 +3621,22 @@ function updateMonthlyExportLabel() {
   const select = document.getElementById('monthlyEmployee');
   const button = document.getElementById('monthlyExport');
   if (button.disabled) return;
-  button.textContent = select.value ? 'Unduh ZIP pegawai terpilih' : 'Unduh ZIP semua pegawai';
+  const format = document.getElementById('monthlyFormat')?.value || 'pdf';
+  const single = select.value && format !== 'all';
+  button.textContent = select.value
+    ? (single ? 'Unduh pegawai terpilih' : 'Unduh ZIP pegawai terpilih')
+    : 'Unduh ZIP semua pegawai';
 }
 
 function safeFileName(value) {
   return String(value).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\s+/g, ' ').trim();
 }
 
-function createMonthlyPdf(person, result, month, monthName) {
+const MONTHLY_REPORT_HEADERS = ['Tanggal', 'Batas masuk', 'Scan masuk', 'Status', 'Terlambat', 'Mulai pulang', 'Scan pulang', 'Pulang awal', 'Durasi kerja'];
+
+function buildMonthlyRows(person, result) {
   const shortTime = value => value ? String(value).slice(0, 5) : '';
-  const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  if (typeof doc.autoTable !== 'function') throw new Error('Library tabel PDF belum tersedia. Muat ulang halaman.');
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-  doc.text(`Laporan Kehadiran Bulanan - ${person.name} - ${monthName}`, 148.5, 11, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-  doc.text(`NIK: ${person.employee_number}    Periode: ${month}-01 s.d. ${month}-${String(result.dayCount).padStart(2, '0')}`, 10, 17);
-  const body = person.days.map(day => {
+  return person.days.map(day => {
     const date = new Date(`${day.date}T00:00:00Z`);
     const formattedDate = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(date);
     const checkIn = shortTime(day.check_in_time), checkOut = shortTime(day.check_out_time);
@@ -3629,7 +3647,17 @@ function createMonthlyPdf(person, result, month, monthName) {
     return [formattedDate, shortTime(result.checkInLimit), checkIn, status,
       checkIn ? (late ? 'Ya' : 'Tidak') : '', shortTime(result.checkOutStart), checkOut, checkOutStatus, day.duration || ''];
   });
-  doc.autoTable({ startY: 21, head: [['Tanggal', 'Batas masuk', 'Scan masuk', 'Status', 'Terlambat', 'Mulai pulang', 'Scan pulang', 'Pulang awal', 'Durasi kerja']], body,
+}
+
+function createMonthlyPdf(person, result, month, monthName) {
+  const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  if (typeof doc.autoTable !== 'function') throw new Error('Library tabel PDF belum tersedia. Muat ulang halaman.');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+  doc.text(`Laporan Kehadiran Bulanan - ${person.name} - ${monthName}`, 148.5, 11, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+  doc.text(`NIK: ${person.employee_number}    Periode: ${month}-01 s.d. ${month}-${String(result.dayCount).padStart(2, '0')}`, 10, 17);
+  const body = buildMonthlyRows(person, result);
+  doc.autoTable({ startY: 21, head: [MONTHLY_REPORT_HEADERS], body,
     theme: 'grid', margin: { left: 10, right: 10, bottom: 19 }, styles: { fontSize: 6.8, cellPadding: 0.75, lineColor: [100, 100, 100], lineWidth: 0.1, textColor: [20, 20, 20] },
     headStyles: { fillColor: [227, 238, 224], textColor: [10, 55, 30], fontStyle: 'bold' },
     columnStyles: { 0: { cellWidth: 38 }, 3: { cellWidth: 37 } }
@@ -3643,6 +3671,54 @@ function createMonthlyPdf(person, result, month, monthName) {
   return doc;
 }
 
+// Mencegah CSV/Excel injection: sel yang diawali = + - @ dianggap teks.
+function spreadsheetSafe(value) {
+  const text = String(value ?? '');
+  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+}
+
+function createMonthlyCsv(person, result, month, monthName) {
+  const cell = value => `"${spreadsheetSafe(value).replace(/"/g, '""')}"`;
+  const lines = [
+    [`Laporan Kehadiran Bulanan - ${monthName}`],
+    ['Nama', person.name],
+    ['NIK', person.employee_number],
+    [],
+    MONTHLY_REPORT_HEADERS,
+    ...buildMonthlyRows(person, result),
+    [],
+    ['Masuk', person.totals.present, 'Izin', person.totals.izin, 'Sakit', person.totals.sakit, 'Cuti', person.totals.cuti, 'Tidak masuk', person.totals.absent]
+  ];
+  // BOM agar Excel membaca UTF-8 dengan benar
+  return '\ufeff' + lines.map(row => row.map(cell).join(',')).join('\r\n');
+}
+
+function createMonthlyExcel(person, result, month, monthName) {
+  const t = person.totals;
+  const aoa = [
+    [`Laporan Kehadiran Bulanan - ${monthName}`],
+    ['Nama', person.name],
+    ['NIK', person.employee_number],
+    [],
+    MONTHLY_REPORT_HEADERS,
+    ...buildMonthlyRows(person, result),
+    [],
+    ['Masuk', t.present, 'Izin', t.izin, 'Sakit', t.sakit, 'Cuti', t.cuti, 'Tidak masuk', t.absent]
+  ].map(row => row.map(v => typeof v === 'string' ? spreadsheetSafe(v) : v));
+  const sheet = XLSX.utils.aoa_to_sheet(aoa);
+  sheet['!cols'] = [{ wch: 22 }, { wch: 12 }, { wch: 11 }, { wch: 14 }, { wch: 10 }, { wch: 12 }, { wch: 11 }, { wch: 12 }, { wch: 12 }];
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Kehadiran');
+  return XLSX.write(book, { type: 'array', bookType: 'xlsx' });
+}
+
+function triggerDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = fileName; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 let monthlyZipBusy = false;
 
 /**
@@ -3651,8 +3727,12 @@ let monthlyZipBusy = false;
 async function exportMonthlyZip(employeeId = null) {
   const month = document.getElementById('monthlyMonth').value;
   if (!month) { alert('Pilih bulan terlebih dahulu.'); return; }
-  if (!window.JSZip || !window.jspdf?.jsPDF) {
-    alert('Library ZIP atau PDF belum tersedia. Periksa koneksi internet lalu muat ulang halaman.');
+  const format = document.getElementById('monthlyFormat')?.value || 'pdf';
+  const wantPdf = format === 'pdf' || format === 'all';
+  const wantExcel = format === 'excel' || format === 'all';
+  const wantCsv = format === 'csv' || format === 'all';
+  if (!window.JSZip || (wantPdf && !window.jspdf?.jsPDF) || (wantExcel && !window.XLSX)) {
+    alert('Library ZIP, PDF, atau Excel belum tersedia. Periksa koneksi internet lalu muat ulang halaman.');
     return;
   }
   if (monthlyZipBusy) return;
@@ -3676,20 +3756,37 @@ async function exportMonthlyZip(employeeId = null) {
     if (!result.data.length) {
       throw new Error(employeeId ? 'Data pegawai tidak ditemukan atau pegawai sudah tidak aktif.' : 'Tidak ada pegawai aktif untuk diunduh.');
     }
-    const zip = new JSZip();
     const monthDate = new Date(`${month}-01T00:00:00Z`);
     const monthName = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(monthDate);
-    for (const person of result.data) {
-      const doc = createMonthlyPdf(person, result, month, monthName);
-      zip.file(`${safeFileName(`${person.employee_number}_${person.name}`)}_${person.id}.pdf`, doc.output('arraybuffer'));
+    const baseName = person => safeFileName(`${person.employee_number}_${person.name}`);
+    const builders = {
+      pdf: { ext: 'pdf', folder: 'PDF', mime: 'application/pdf', make: (p) => createMonthlyPdf(p, result, month, monthName).output('arraybuffer') },
+      excel: { ext: 'xlsx', folder: 'Excel', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', make: (p) => createMonthlyExcel(p, result, month, monthName) },
+      csv: { ext: 'csv', folder: 'CSV', mime: 'text/csv;charset=utf-8', make: (p) => createMonthlyCsv(p, result, month, monthName) }
+    };
+    const selected = [wantPdf && 'pdf', wantExcel && 'excel', wantCsv && 'csv'].filter(Boolean).map(key => builders[key]);
+
+    // Satu pegawai + satu format -> unduh berkas langsung (tanpa ZIP)
+    if (employeeId && selected.length === 1) {
+      const person = result.data[0];
+      const item = selected[0];
+      triggerDownload(new Blob([item.make(person)], { type: item.mime }),
+        `laporan-kehadiran-${month}-${baseName(person).replace(/[.,\s]+$/, '')}.${item.ext}`);
+      return;
     }
+
+    const zip = new JSZip();
+    for (const person of result.data) {
+      for (const item of selected) {
+        const path = `${selected.length > 1 ? `${item.folder}/` : ''}${baseName(person)}_${person.id}.${item.ext}`;
+        zip.file(path, item.make(person));
+      }
+    }
+    const suffix = format === 'all' ? '-semua-format' : `-${format}`;
     const zipName = employeeId
-      ? `laporan-kehadiran-${month}-${safeFileName(`${result.data[0].employee_number}_${result.data[0].name}`).replace(/[.,\s]+$/, '')}.zip`
-      : `laporan-kehadiran-${month}.zip`;
-    const blob = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = zipName; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+      ? `laporan-kehadiran-${month}-${baseName(result.data[0]).replace(/[.,\s]+$/, '')}${suffix}.zip`
+      : `laporan-kehadiran-${month}${suffix}.zip`;
+    triggerDownload(await zip.generateAsync({ type: 'blob' }), zipName);
   } catch (error) {
     console.error('Gagal membuat ZIP laporan:', error);
     alert(error.message || 'Gagal membuat ZIP laporan.');
@@ -3697,7 +3794,7 @@ async function exportMonthlyZip(employeeId = null) {
     monthlyZipBusy = false;
     button.disabled = false;
     rowButtons.forEach(b => { b.disabled = false; });
-    if (clickedRowButton) clickedRowButton.textContent = 'ZIP';
+    if (clickedRowButton) clickedRowButton.textContent = 'Unduh';
     updateMonthlyExportLabel();
   }
 }
@@ -3705,6 +3802,7 @@ document.getElementById('monthlyLoad').addEventListener('click', loadMonthlyRepo
 // Tombol utama: mengikuti pilihan di dropdown "Pegawai" (kosong = semua)
 document.getElementById('monthlyExport').addEventListener('click', () =>
   exportMonthlyZip(document.getElementById('monthlyEmployee').value || null));
+document.getElementById('monthlyFormat').addEventListener('change', updateMonthlyExportLabel);
 document.getElementById('monthlyEmployee').addEventListener('change', () => {
   updateMonthlyExportLabel();
   loadMonthlyReport();

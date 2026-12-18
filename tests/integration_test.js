@@ -105,9 +105,32 @@ async function runTests() {
   console.log(`Server uji aktif di port ${PORT}`);
 
   try {
+    // Endpoint QR kini khusus admin: login super admin lebih dulu.
+    const qrAdmin = await login('025/SPALFASS', 'password123');
+    const qrAdminHeaders = { Cookie: qrAdmin.cookie };
+
+    await test("Akses QR/layar presensi: hanya admin & super admin", async () => {
+      assert((await fetch(`${BASE_URL}/api/qr/current`)).status === 401, 'Tanpa login harus 401');
+      assert((await fetch(`${BASE_URL}/api/qr/live-display`)).status === 401, 'Tanpa login harus 401');
+      const guru = await login('006/SPALFASS', 'password123');
+      assert((await fetch(`${BASE_URL}/api/qr/current`, { headers: { Cookie: guru.cookie } })).status === 403, 'Guru harus 403');
+      assert((await fetch(`${BASE_URL}/api/qr/live-display`, { headers: { Cookie: guru.cookie } })).status === 403, 'Guru harus 403');
+      const monitor = await login('001/SPALFASS', 'password123');
+      assert((await fetch(`${BASE_URL}/api/qr/current`, { headers: { Cookie: monitor.cookie } })).status === 200, 'Admin harus 200');
+
+      for (const page of ['/display', '/display.html']) {
+        const anon = await fetch(`${BASE_URL}${page}`, { redirect: 'manual' });
+        assert(anon.status === 302 && anon.headers.get('location') === '/login?redirect=/display', `${page} tanpa login harus ke login`);
+        const g = await fetch(`${BASE_URL}${page}`, { redirect: 'manual', headers: { Cookie: guru.cookie } });
+        assert(g.status === 302 && g.headers.get('location') === '/scan', `${page} untuk guru harus ditolak`);
+        const a = await fetch(`${BASE_URL}${page}`, { redirect: 'manual', headers: { Cookie: qrAdmin.cookie } });
+        assert(a.status === 200, `${page} untuk admin harus terbuka`);
+      }
+    });
+
     // TEST 1: GENERATOR QR DINAMIS
     await test("Test 1: Generator QR Dinamis", async () => {
-      const response = await fetch(`${BASE_URL}/api/qr/current`);
+      const response = await fetch(`${BASE_URL}/api/qr/current`, { headers: qrAdminHeaders });
       const body = await readJson(response);
 
       assert(response.ok && body.success === true, "Endpoint QR harus sukses");
@@ -132,7 +155,7 @@ async function runTests() {
         config.checkInEnd = '00:00:00';
         config.checkOutStart = '23:59:59';
         for (const suffix of ['current', 'live-display']) {
-          const body = await readJson(await fetch(`${BASE_URL}/api/qr/${suffix}`));
+          const body = await readJson(await fetch(`${BASE_URL}/api/qr/${suffix}`, { headers: qrAdminHeaders }));
           const qr = body.data ?? body.qr;
           assert(body.success && qr?.type === 'CHECK_IN', 'QR masuk harus tetap tersedia hingga sesi pulang');
         }
@@ -196,6 +219,7 @@ async function runTests() {
     await test("Test 4: Proteksi check-in dan duplikasi", async () => {
       const qrResponse = await fetch(
         `${BASE_URL}/api/qr/current?type=CHECK_IN`,
+        { headers: qrAdminHeaders },
       );
 
       const qrBody = await readJson(qrResponse);
@@ -252,7 +276,7 @@ async function runTests() {
 
     // TEST 6: LIVE DISPLAY
     await test("Test 6: Display TV menampilkan daftar karyawan", async () => {
-      const response = await fetch(`${BASE_URL}/api/qr/live-display`);
+      const response = await fetch(`${BASE_URL}/api/qr/live-display`, { headers: qrAdminHeaders });
 
       const body = await readJson(response);
 
@@ -928,7 +952,7 @@ async function runTests() {
         // ===== REVISI 1 & 2: SCAN TERPADU & FEEDBACK SEMANGAT =====
     await test("Revisi 1 & 2: Scan terpadu (/api/attendance/scan) dan feedback semangat", async () => {
       // Dapatkan token QR aktif
-      const qrRes = await fetch(`${BASE_URL}/api/qr/current`);
+      const qrRes = await fetch(`${BASE_URL}/api/qr/current`, { headers: qrAdminHeaders });
       const qrBody = await readJson(qrRes);
       assert(qrBody.success && qrBody.data?.token, "Token QR harus tersedia");
 

@@ -63,7 +63,15 @@ app.get('/vendor/jsqr.js', (req, res) => {
 });
 
 // Frontend Page Routing with Role-based Guards
-app.get("/display", (req, res) => {
+// Layar presensi (QR) hanya untuk ADMIN / SUPER_ADMIN. Pengunjung belum login
+// diarahkan ke halaman login; pegawai biasa dikembalikan ke halaman scan.
+app.get(["/display", "/display.html"], (req, res) => {
+  if (!req.user) {
+    return res.redirect("/login?redirect=/display");
+  }
+  if (!['ADMIN', 'SUPER_ADMIN'].includes(req.user.admin_access)) {
+    return res.redirect("/scan");
+  }
   res.sendFile(path.join(publicDir, "display.html"));
 });
 
@@ -74,7 +82,7 @@ app.get(["/scan", "/scan.html"], (req, res) => {
 app.get(["/login", "/login.html"], (req, res) => {
   if (req.user) {
     if (['ADMIN', 'SUPER_ADMIN'].includes(req.user.admin_access)) {
-      return res.redirect("/admin");
+      return res.redirect(req.query.redirect === "/display" ? "/display" : "/admin");
     }
     return res.redirect("/scan");
   }

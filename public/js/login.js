@@ -15,7 +15,8 @@ async function checkExistingSession() {
     const data = await res.json();
     if (data.success && data.user) {
       if (['ADMIN', 'SUPER_ADMIN'].includes(data.user.admin_access)) {
-        window.location.replace('/admin');
+        const wanted = new URLSearchParams(window.location.search).get('redirect');
+        window.location.replace(wanted === '/display' ? '/display' : '/admin');
       } else {
         window.location.replace('/scan');
       }
@@ -79,14 +80,14 @@ loginForm.addEventListener('submit', async (e) => {
       setTimeout(() => {
         if (['ADMIN', 'SUPER_ADMIN'].includes(data.user.admin_access)) {
           // Admin selalu diarahkan ke dashboard admin, tidak boleh ke scanner
-          if (redirectUrl && (redirectUrl.startsWith('/admin') || redirectUrl === '/scan' || redirectUrl.startsWith('/a/'))) {
+          if (redirectUrl && (redirectUrl.startsWith('/admin') || redirectUrl === '/display' || redirectUrl === '/scan' || redirectUrl.startsWith('/a/'))) {
             window.location.href = redirectUrl;
           } else {
             window.location.href = '/admin';
           }
         } else {
           // Pegawai / Guru diarahkan ke web scanner (/scan)
-          if (redirectUrl && redirectUrl.startsWith('/') && !redirectUrl.startsWith('//') && !redirectUrl.startsWith('/admin')) {
+          if (redirectUrl && redirectUrl.startsWith('/') && !redirectUrl.startsWith('//') && !redirectUrl.startsWith('/admin') && !redirectUrl.startsWith('/display')) {
             window.location.href = redirectUrl;
           } else {
             window.location.href = '/scan';
