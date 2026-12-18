@@ -347,3 +347,11 @@ Hak pemantauan disimpan terpisah dari identitas pegawai agar pimpinan tetap dapa
 Super admin mengelola pegawai, hak admin pemantau, absensi manual, audit, dan verifikasi izin. Admin pemantau dapat melihat dan mengunduh laporan serta melihat status izin, tetapi tidak dapat mengubah data, meninjau audit, melihat alasan/lampiran izin orang lain, atau memutuskan izin. Semua akun tersebut tetap dapat membuka `/scan` untuk absensi dan izin pribadi. Dashboard memperbarui data setiap 30 detik saat tab terbuka.
 
 Akun demo `ADMIN01` lama tidak lagi memiliki hak administratif. Untuk menggunakan perubahan, hentikan server dan jalankan `npm run migrate` sebelum `npm start`; pada Docker, bangun ulang image dan buat ulang container agar migrasi berjalan saat startup. Tidak perlu menjalankan `reseed`. Pastikan akun Andhika tersedia dan kata sandinya diketahui sebelum memperbarui sistem. Seeder baru tetap menggunakan kata sandi awal yang sama jika `SEED_DEFAULT_PASSWORD` tidak diatur; ganti kata sandi tiap akun sebelum penggunaan nyata.
+
+## Retensi data otomatis
+
+Server membersihkan sesi login yang kedaluwarsa, serta riwayat absensi dan izin yang lebih lama dari dua bulan kalender. Pembersihan berjalan saat server mulai dan setiap 24 jam selama server aktif, menggunakan tanggal di `APP_TIMEZONE`. Contoh: pada 18 Desember, data sebelum 18 Oktober dihapus; data tanggal 18 Oktober tetap tersedia. Untuk izin yang mencakup beberapa hari, batas dihitung dari tanggal selesai. Izin yang masih berlangsung tidak dihapus sebelum tanggal selesainya melewati batas.
+
+Lampiran dari izin yang dihapus juga dihapus. Jika file masih dipakai pengajuan lain atau gagal dihapus, penghapusan dicoba kembali kemudian. Audit log tidak termasuk pembersihan ini. Server yang sedang mati tidak menjalankan tugas; pemeriksaan dilakukan kembali saat server menyala.
+
+**Pembersihan langsung berlaku saat server dijalankan dengan perubahan ini**, termasuk data lama yang sudah melewati batas. ZIP laporan bulanan kehadiran bukan backup lengkap database dan tidak menyimpan semua rincian atau lampiran izin. Buat dan uji backup database beserta lampiran secara terpisah sebelum menerapkan kebijakan ini.

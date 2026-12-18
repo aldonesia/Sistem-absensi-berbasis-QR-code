@@ -2,6 +2,7 @@ import app from "./app.js";
 import config from "./config.js";
 import { getDb } from "../db/index.js";
 import { startPurgeJob } from "./jobs/purgeQrTokens.js";
+import { startRetentionJob } from "./jobs/purgeOldRecords.js";
 async function bootstrap() {
   try {
     // Inisialisasi Database
@@ -9,6 +10,7 @@ async function bootstrap() {
 
     app.listen(config.port, () => {
       startPurgeJob();
+      startRetentionJob();
       console.log("========================================================");
       console.log(`🚀 ${config.officeName} - SERVER RUNNING`);
       console.log(`🌐 Server URL       : http://localhost:${config.port}`);

@@ -107,3 +107,9 @@ ALTER TABLE employees ADD COLUMN IF NOT EXISTS admin_access VARCHAR(20);
 CREATE TABLE IF NOT EXISTS access_migrations (name VARCHAR(100) PRIMARY KEY);
 
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS registration_completed BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Antrean berkas lampiran yang perlu dihapus setelah data izin dibersihkan.
+CREATE TABLE IF NOT EXISTS pending_attachment_deletions (
+    attachment_name VARCHAR(255) PRIMARY KEY,
+    queued_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
