@@ -152,3 +152,10 @@ body.login-page { min-height: 100dvh; }
   .form-input { padding: 13px 14px; }
   .quick-account-btn { min-height: 44px; }
 }
+[hidden] { display: none !important; }
+.activation-link { text-align: center; margin-top: 24px; color: #52645a; font-size: .875rem; }
+.activation-link button, .activation-back { border: 0; background: transparent; color: #155b36; font: inherit; font-weight: 700; cursor: pointer; }
+#activationForm h2 { color: #103f29; margin-bottom: 6px; font-size: 1.2rem; }
+#activationForm p { color: #64748b; font-size: .85rem; margin-bottom: 20px; }
+#activationForm small { color: #64748b; font-size: .75rem; }
+.activation-back { display: block; margin: 16px auto 0; }

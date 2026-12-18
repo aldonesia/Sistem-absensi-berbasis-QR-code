@@ -168,6 +168,29 @@ async function runMigration() {
     await db.query('INSERT INTO access_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [key]);
   }
 
+  // Akun khusus simulasi: tetapkan kata sandi awal sekali saja.
+  const demoKey = 'simulation_account_password_v1';
+  const demoDone = await db.query('SELECT name FROM access_migrations WHERE name=$1', [demoKey]);
+  if (!demoDone.rows.length) {
+    const demoHash = await bcrypt.hash('12345**', 12);
+    await db.query(`INSERT INTO employees (employee_number, name, email, password_hash, position, role, status, registration_completed)
+      SELECT $1::text, $2::text, $3::text, $4::text, $5::text, 'EMPLOYEE', 'ACTIVE', TRUE
+      WHERE NOT EXISTS (SELECT 1 FROM employees WHERE LOWER(employee_number)=LOWER($1::text) OR LOWER(email)=LOWER($3::text))
+      ON CONFLICT DO NOTHING`, ['SIMULASI/DEMO', 'Akun Simulasi', 'simulasi@demo.local', demoHash, 'Simulasi']);
+    await db.query("UPDATE employees SET password_hash=$1, registration_completed=TRUE WHERE employee_number=$2 AND name=$3 AND email=$4", [demoHash, 'SIMULASI/DEMO', 'Akun Simulasi', 'simulasi@demo.local']);
+    await db.query('INSERT INTO access_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [demoKey]);
+  }
+
+  // Akses super admin untuk akun simulasi hanya diaktifkan secara eksplisit.
+  if (process.env.ENABLE_SIMULATION_SUPER_ADMIN === 'true') {
+    const accessKey = 'simulation_super_admin_v1';
+    const applied = await db.query('SELECT name FROM access_migrations WHERE name=$1', [accessKey]);
+    if (!applied.rows.length) {
+      const result = await db.query("UPDATE employees SET admin_access='SUPER_ADMIN' WHERE employee_number=$1 AND name=$2 AND email=$3 AND role='EMPLOYEE' RETURNING id", ['SIMULASI/DEMO', 'Akun Simulasi', 'simulasi@demo.local']);
+      if (result.rows.length) await db.query('INSERT INTO access_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [accessKey]);
+    }
+  }
+
   console.log('--- Migrasi Selesai Sukses ---');
 }
 

@@ -582,7 +582,7 @@ router.patch("/:id/status", async (req, res) => {
     }
 
     if (status === "INACTIVE") {
-      await db.query(
+        await db.query(
         `UPDATE sessions
          SET revoked_at = CURRENT_TIMESTAMP
          WHERE employee_id = $1

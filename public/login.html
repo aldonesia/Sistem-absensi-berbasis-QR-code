@@ -35,49 +35,21 @@
         <input type="password" id="passwordInput" class="form-input" placeholder="••••••••" required autocomplete="current-password">
       </div>
 
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #475569; cursor: pointer;">
-          <input type="checkbox" id="rememberMe" checked>
-          <span>Ingat sesi di perangkat ini</span>
-        </label>
-      </div>
-
       <button type="submit" id="btnLoginSubmit" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;">
         Masuk
       </button>
     </form>
 
-    <!-- Tombol Akun Cepat Pengujian (Demo Seeder) -->
-    <div class="quick-accounts-box">
-      <div class="quick-accounts-title" style="display: flex; align-items: center; gap: 6px;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-        <span>Akun demo</span>
-      </div>
-      
-      <button class="quick-account-btn" onclick="fillAccount('006/SPALFASS', 'password123')">
-        <span style="display: flex; align-items: center; gap: 8px;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-          Siti Maftuchah (Guru B. Inggris)
-        </span>
-        <span class="badge badge-on-time" style="font-size:0.7rem;">Pegawai</span>
-      </button>
-
-      <button class="quick-account-btn" onclick="fillAccount('012/SPALFASS', 'password123')">
-        <span style="display: flex; align-items: center; gap: 8px;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-          Eko Hari Purnomo (Guru IPA)
-        </span>
-        <span class="badge badge-on-time" style="font-size:0.7rem;">Pegawai</span>
-      </button>
-
-      <button class="quick-account-btn" onclick="fillAccount('025/SPALFASS', 'password123')">
-        <span style="display: flex; align-items: center; gap: 8px;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-          Andhika (Super admin)
-        </span>
-        <span class="badge badge-completed" style="font-size:0.7rem;">Super admin</span>
-      </button>
-    </div>
+    <div class="activation-link">Belum punya kata sandi? <button type="button" id="showActivation">Buat akun</button></div>
+    <form id="activationForm" hidden>
+      <h2>Buat akun</h2>
+      <p>Masukkan NIK yang terdaftar dan buat kata sandi Anda.</p>
+      <div class="form-group"><label class="form-label" for="activationNik">NIK</label><input class="form-input" id="activationNik" autocomplete="username" required></div>
+      <div class="form-group"><label class="form-label" for="activationPassword">Kata sandi baru</label><input class="form-input" type="password" id="activationPassword" autocomplete="new-password" minlength="12" required><small>Minimal 12 karakter, dengan huruf besar, huruf kecil, dan angka.</small></div>
+      <div class="form-group"><label class="form-label" for="activationConfirm">Ulangi kata sandi</label><input class="form-input" type="password" id="activationConfirm" autocomplete="new-password" required></div>
+      <button type="submit" class="btn btn-primary" style="width:100%">Buat akun</button>
+      <button type="button" id="backToLogin" class="activation-back">Kembali ke login</button>
+    </form>
 
     <div style="text-align: center; margin-top: 20px;">
       <a href="/" style="font-size: 0.85rem; color: #64748b; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">

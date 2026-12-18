@@ -1,4 +1,7 @@
 import express from 'express';
+import bcrypt from 'bcryptjs';
+import { getDb } from '../../db/index.js';
+import { DEFAULT_PASSWORD } from '../../db/seed_data.js';
 import { login, logout, AuthError, INVALID_CREDENTIALS_MESSAGE } from '../services/authService.js';
 import {
   loginRateLimit,
@@ -79,6 +82,34 @@ router.post('/login', loginRateLimit, async (req, res) => {
       success: false,
       message: 'Terjadi kesalahan pada server. Silakan coba lagi.'
     });
+  }
+});
+
+// Pendaftaran hanya dapat dilakukan sekali pada akun yang masih memakai
+// kata sandi awal; akun dengan kata sandi yang sudah diubah tidak ditimpa.
+router.post('/register', loginRateLimit, async (req, res) => {
+  const { identifier, password } = req.body ?? {};
+  const invalid = () => res.status(400).json({ success: false, message: 'Akun tidak tersedia untuk pendaftaran. Hubungi admin jika sudah pernah mendaftar.' });
+  if (typeof identifier !== 'string' || !identifier.trim() || identifier.length > 150) { recordLoginFailure(req); return invalid(); }
+  if (typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+    return res.status(400).json({ success: false, message: 'Kata sandi minimal 12 karakter, maksimal 72 byte, dan harus berisi huruf besar, huruf kecil, serta angka.' });
+  }
+  try {
+    const db = await getDb();
+    const found = await db.query("SELECT id, password_hash, registration_completed FROM employees WHERE UPPER(employee_number)=UPPER($1) AND role='EMPLOYEE' AND status='ACTIVE'", [identifier.trim()]);
+    const employee = found.rows[0];
+    if (!employee || employee.registration_completed || !(await bcrypt.compare(DEFAULT_PASSWORD, employee.password_hash))) { recordLoginFailure(req); return invalid(); }
+    const hash = await bcrypt.hash(password, 12);
+    const changed = await db.query(`UPDATE employees SET password_hash=$1, registration_completed=TRUE, updated_at=CURRENT_TIMESTAMP
+      WHERE id=$2 AND registration_completed=FALSE AND password_hash=$3 RETURNING id`, [hash, employee.id, employee.password_hash]);
+    if (!changed.rows.length) { recordLoginFailure(req); return invalid(); }
+    await db.query('UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE employee_id=$1 AND revoked_at IS NULL', [employee.id]);
+    await db.query("INSERT INTO audit_logs (employee_id, action, ip_address, user_agent) VALUES ($1, 'ACCOUNT_REGISTERED', $2, $3)", [employee.id, req.ip || null, req.get('user-agent') || null]);
+    resetLoginFailures(req);
+    return res.json({ success: true, message: 'Akun berhasil dibuat. Silakan masuk.' });
+  } catch (error) {
+    console.error('[REGISTRATION_ERROR]', error.message);
+    return res.status(500).json({ success: false, message: 'Pendaftaran gagal. Silakan hubungi admin.' });
   }
 });
 

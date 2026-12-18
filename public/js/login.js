@@ -27,12 +27,6 @@ async function checkExistingSession() {
 
 checkExistingSession();
 
-function fillAccount(email, password) {
-  identifierInput.value = email;
-  passwordInput.value = password;
-  showAlert('Data akun demo telah diisi. Silakan klik "Masuk Sekarang".', 'info');
-}
-
 function showAlert(message, type = 'error') {
   loginAlert.style.display = 'block';
   loginAlert.textContent = message;
@@ -109,4 +103,23 @@ loginForm.addEventListener('submit', async (e) => {
     btnLoginSubmit.disabled = false;
     btnLoginSubmit.textContent = 'Masuk Sekarang';
   }
+});
+
+const activationForm = document.getElementById('activationForm');
+const activationLink = document.querySelector('.activation-link');
+document.getElementById('showActivation').addEventListener('click', () => { loginForm.hidden = true; activationLink.hidden = true; activationForm.hidden = false; loginAlert.style.display = 'none'; });
+document.getElementById('backToLogin').addEventListener('click', () => { activationForm.hidden = true; loginForm.hidden = false; activationLink.hidden = false; loginAlert.style.display = 'none'; });
+activationForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const password = document.getElementById('activationPassword').value;
+  if (password !== document.getElementById('activationConfirm').value) { showAlert('Kata sandi tidak sama.'); return; }
+  const button = activationForm.querySelector('button[type="submit"]'); button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: document.getElementById('activationNik').value.trim(), password }) });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'Pendaftaran gagal.');
+    activationForm.reset(); activationForm.hidden = true; loginForm.hidden = false; activationLink.hidden = false;
+    showAlert(result.message, 'success');
+  } catch (error) { showAlert(error.message || 'Tidak dapat menghubungi server.'); }
+  finally { button.disabled = false; }
 });
