@@ -152,7 +152,7 @@ router.get("/", async (req, res) => {
       }
     }
 
-    const conditions = ["e.role = 'EMPLOYEE'"];
+    const conditions = ["e.role = 'EMPLOYEE'", "UPPER(e.employee_number) <> 'SIMULASI/DEMO'"];
     const params = [];
     let paramIndex = 1;
 

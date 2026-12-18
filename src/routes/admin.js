@@ -13,6 +13,9 @@ function getDayType(dateStr) {
   return isWorkingDay(dateStr) ? 'WORKDAY' : 'OFF';
 }
 
+// Akun simulasi/demo bukan karyawan: tidak dihitung di dashboard, tabel, maupun rekap.
+const NOT_DEMO_ACCOUNT = "UPPER(e.employee_number) <> 'SIMULASI/DEMO'";
+
 const router = express.Router();
 
 // Semua rute admin diproteksi middleware requireAdmin
@@ -65,6 +68,7 @@ router.get('/dashboard', async (req, res) => {
         LIMIT 1
       ) lv ON TRUE
       WHERE e.role = 'EMPLOYEE'
+        AND ${NOT_DEMO_ACCOUNT}
         AND e.status = 'ACTIVE'
       `,
       [dateStr]
@@ -165,7 +169,7 @@ router.get('/attendance/monthly', async (req, res) => {
     const employees = await db.query(`
       SELECT e.id, e.employee_number, e.name, d.name AS department_name
       FROM employees e LEFT JOIN departments d ON d.id = e.department_id
-      WHERE e.role = 'EMPLOYEE' AND e.status = 'ACTIVE'
+      WHERE e.role = 'EMPLOYEE' AND ${NOT_DEMO_ACCOUNT} AND e.status = 'ACTIVE'
         AND ($1::int IS NULL OR e.department_id = $1)
         AND ($2::text = '' OR LOWER(e.name) LIKE $3 OR LOWER(e.employee_number) LIKE $3)
         AND ($4::int IS NULL OR e.id = $4)
@@ -421,6 +425,7 @@ router.get('/attendance', async (req, res) => {
       -- Karyawan aktif selalu tampil. Karyawan NONAKTIF tetap tampil
       -- pada tanggal di mana ia punya data absensi (riwayat tidak hilang).
       WHERE e.role = 'EMPLOYEE'
+        AND ${NOT_DEMO_ACCOUNT}
         AND (e.status = 'ACTIVE' OR a.id IS NOT NULL)
     `;
 
@@ -626,6 +631,7 @@ router.get('/employee-options', async (req, res) => {
       FROM employees e
       LEFT JOIN departments d ON e.department_id = d.id
       WHERE e.role = 'EMPLOYEE'
+        AND ${NOT_DEMO_ACCOUNT}
         AND e.status = 'ACTIVE'
       ORDER BY e.name ASC
     `);
