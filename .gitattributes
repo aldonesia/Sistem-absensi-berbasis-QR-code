@@ -1,0 +1,3 @@
+# Windows kiosk scripts must keep CRLF line endings, also in raw GitHub downloads.
+kiosk/windows/*.cmd -text
+kiosk/windows/*.ps1 -text
