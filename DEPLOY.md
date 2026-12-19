@@ -153,12 +153,16 @@ permission works, and the TV `/display` shows a QR whose link starts with
 
 ## 9. Daily backups
 
+As `deploy` (no sudo needed; `deploy` is in the `docker` group and owns `/opt/presensi`):
+
 ```bash
-sudo tee /etc/cron.d/presensi-backup >/dev/null <<'EOF'
-30 2 * * * root /opt/presensi/app/scripts/backup.sh >> /var/log/presensi-backup.log 2>&1
-EOF
-/opt/presensi/app/scripts/backup.sh      # run once now and check it succeeds
+/opt/presensi/app/scripts/backup.sh      # run once now: must end with "Backup written: ..."
+( crontab -l 2>/dev/null | grep -v 'scripts/backup.sh'; \
+  echo '30 2 * * * /opt/presensi/app/scripts/backup.sh >> /opt/presensi/backup.log 2>&1' ) | crontab -
+crontab -l                               # shows the 02:30 line once
 ```
+
+Check the result the next morning with `tail /opt/presensi/backup.log`.
 
 The app is offline for a few seconds at 02:30 WIB. Only the **7 newest** archives are kept in
 `/opt/presensi/backups` (older ones are deleted after each successful backup; change it with

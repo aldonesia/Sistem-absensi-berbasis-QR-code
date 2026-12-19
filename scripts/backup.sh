@@ -28,20 +28,32 @@ fi
 
 stamp="$(date +%Y%m%d-%H%M%S)"
 archive="presensi-$stamp.tar.gz"
+partial="$BACKUP_DIR/$archive.partial"
 
-restart_app() { "${COMPOSE[@]}" start absensi >/dev/null; }
-trap restart_app EXIT
+# The archive is streamed out of the helper container and written by this shell,
+# so it belongs to whoever runs the script (deploy or root) and is private (600).
+umask 077
+
+on_exit() {
+  rm -f -- "$partial"
+  "${COMPOSE[@]}" start absensi >/dev/null
+}
+trap on_exit EXIT
 
 "${COMPOSE[@]}" stop -t 30 absensi >/dev/null
-docker run --rm --volumes-from "$container" -v "$BACKUP_DIR:/backup" alpine:3.21 \
-  tar -czf "/backup/$archive" -C /app data uploads
+docker run --rm --volumes-from "$container" alpine:3.21 \
+  tar -czf - -C /app data uploads > "$partial"
 
-restart_app
+"${COMPOSE[@]}" start absensi >/dev/null
 trap - EXIT
 
-# Verify the archive can be read before pruning older ones.
-tar -tzf "$BACKUP_DIR/$archive" >/dev/null
-chmod 600 "$BACKUP_DIR/$archive"
+# Verify the archive can be read before it counts as a backup and old ones are pruned.
+if ! tar -tzf "$partial" >/dev/null; then
+  rm -f -- "$partial"
+  echo "Backup archive is unreadable; nothing pruned." >&2
+  exit 1
+fi
+mv -- "$partial" "$BACKUP_DIR/$archive"
 
 # Keep only the newest $KEEP_COUNT archives. Names carry the timestamp
 # (presensi-YYYYMMDD-HHMMSS), so glob order is oldest first.
