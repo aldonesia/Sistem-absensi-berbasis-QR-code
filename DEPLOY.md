@@ -160,9 +160,11 @@ EOF
 /opt/presensi/app/scripts/backup.sh      # run once now and check it succeeds
 ```
 
-The app is offline for a few seconds at 02:30 WIB. Archives are kept 30 days in
-`/opt/presensi/backups`. Copy them off the VPS regularly, e.g. from your computer:
-`rsync -a deploy@VPS_IP:/opt/presensi/backups/ ./presensi-backups/`.
+The app is offline for a few seconds at 02:30 WIB. Only the **7 newest** archives are kept in
+`/opt/presensi/backups` (older ones are deleted after each successful backup; change it with
+`KEEP_COUNT=14` in front of the command in the cron line). Copy them off the VPS regularly,
+e.g. from your computer:
+`rsync -a -e 'ssh -p 20242' deploy@VPS_IP:/opt/presensi/backups/ ./presensi-backups/`.
 
 Note: the app itself deletes attendance older than about two months (see readme). Download the
 monthly report from the admin dashboard if you need longer history.

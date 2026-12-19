@@ -5,12 +5,16 @@
 #
 # The embedded database (PGlite) must not be copied while the app is writing to it,
 # so the app is stopped for a few seconds and always started again afterwards.
-# Archives go to $BACKUP_DIR and those older than $KEEP_DAYS days are deleted.
+# Archives go to $BACKUP_DIR; only the newest $KEEP_COUNT (default 7) are kept.
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-/opt/presensi/backups}"
-KEEP_DAYS="${KEEP_DAYS:-30}"
+KEEP_COUNT="${KEEP_COUNT:-7}"
+if ! [[ "$KEEP_COUNT" =~ ^[1-9][0-9]*$ ]]; then
+  echo "KEEP_COUNT must be a whole number of at least 1 (got: $KEEP_COUNT)" >&2
+  exit 1
+fi
 COMPOSE=(docker compose -f "$APP_DIR/compose.prod.yaml" --project-directory "$APP_DIR")
 
 mkdir -p "$BACKUP_DIR"
@@ -38,6 +42,15 @@ trap - EXIT
 # Verify the archive can be read before pruning older ones.
 tar -tzf "$BACKUP_DIR/$archive" >/dev/null
 chmod 600 "$BACKUP_DIR/$archive"
-find "$BACKUP_DIR" -name 'presensi-*.tar.gz' -type f -mtime +"$KEEP_DAYS" -delete
+
+# Keep only the newest $KEEP_COUNT archives. Names carry the timestamp
+# (presensi-YYYYMMDD-HHMMSS), so glob order is oldest first.
+shopt -s nullglob
+backups=("$BACKUP_DIR"/presensi-*.tar.gz)
+excess=$(( ${#backups[@]} - KEEP_COUNT ))
+if (( excess > 0 )); then
+  rm -f -- "${backups[@]:0:excess}"
+  echo "Removed $excess old backup(s); keeping the newest $KEEP_COUNT."
+fi
 
 echo "Backup written: $BACKUP_DIR/$archive ($(du -h "$BACKUP_DIR/$archive" | cut -f1))"
