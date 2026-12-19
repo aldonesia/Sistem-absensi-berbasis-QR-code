@@ -1,0 +1,60 @@
+# Production stack for the VPS: app + Cloudflare Tunnel.
+#
+#   docker compose -f compose.prod.yaml up -d --build
+#
+# Public traffic: browser -> Cloudflare (HTTPS) -> cloudflared container -> absensi:1116.
+# The app port is NOT exposed to the internet; it is only bound to 127.0.0.1 on the VPS
+# so you can health-check it with curl from the server itself.
+
+services:
+  absensi:
+    build: .
+    image: presensi-absensi:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Fixed values: do not let .env override these in production.
+      PORT: 1116
+      NODE_ENV: production
+      TZ: Asia/Jakarta
+      # Exactly one trusted proxy hop (cloudflared). req.ip becomes the visitor IP
+      # that Cloudflare put in X-Forwarded-For; the login rate limiter depends on it.
+      TRUST_PROXY: "1"
+      # Embedded PGlite database (stored in the absensi_data volume).
+      DATABASE_URL: ""
+    ports:
+      - "127.0.0.1:1116:1116"
+    volumes:
+      - absensi_data:/app/data
+      - absensi_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1116/api/auth/me').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env (Cloudflare Zero Trust > Networks > Tunnels)}
+    depends_on:
+      absensi:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  absensi_data:
+  absensi_uploads:
