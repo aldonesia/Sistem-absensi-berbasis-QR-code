@@ -269,6 +269,7 @@ export async function getTop5Early(dateStr = null) {
     JOIN employees e ON a.employee_id = e.id
     LEFT JOIN departments d ON e.department_id = d.id
     WHERE a.attendance_date = $1 AND a.check_in_time IS NOT NULL
+      AND UPPER(e.employee_number) <> 'SIMULASI/DEMO'
     ORDER BY a.check_in_time ASC
     LIMIT 5
   `;
@@ -291,6 +292,7 @@ export async function getTodayLiveFeed(dateStr = null, limit = 15) {
     JOIN employees e ON a.employee_id = e.id
     LEFT JOIN departments d ON e.department_id = d.id
     WHERE a.attendance_date = $1
+      AND UPPER(e.employee_number) <> 'SIMULASI/DEMO'
     ORDER BY COALESCE(a.check_out_time, a.check_in_time) DESC
     LIMIT $2
   `;

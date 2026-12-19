@@ -71,14 +71,15 @@ router.get("/", async (req, res) => {
 
     const db = await getDb();
     const params = [];
-    let where = "";
+    let where = "WHERE UPPER(e.employee_number) <> 'SIMULASI/DEMO'";
     if (status !== "ALL") {
-      where = "WHERE l.status = $1";
+      where += " AND l.status = $1";
       params.push(status);
     }
 
     const count = await db.query(
-      `SELECT COUNT(*) AS total FROM leave_requests l ${where}`,
+      `SELECT COUNT(*) AS total FROM leave_requests l
+       JOIN employees e ON e.id = l.employee_id ${where}`,
       params,
     );
     const total = Number(count.rows[0].total);
