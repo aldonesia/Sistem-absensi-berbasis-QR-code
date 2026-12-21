@@ -5,6 +5,12 @@ import { fileURLToPath } from "url";
 
 import config from "./config.js";
 import { attachUser } from "./middlewares/authMiddleware.js";
+import {
+  isValidDisplayKey,
+  setDisplayCookie,
+  hasDisplayAccess,
+  isAdminUser,
+} from "./middlewares/displayAccess.js";
 import authRouter from "./routes/auth.js";
 import qrRouter from "./routes/qr.js";
 import attendanceRouter from "./routes/attendance.js";
@@ -63,16 +69,26 @@ app.get('/vendor/jsqr.js', (req, res) => {
 });
 
 // Frontend Page Routing with Role-based Guards
-// Layar presensi (QR) hanya untuk ADMIN / SUPER_ADMIN. Pengunjung belum login
-// diarahkan ke halaman login; pegawai biasa dikembalikan ke halaman scan.
+// Layar presensi (QR) hanya untuk ADMIN / SUPER_ADMIN atau perangkat layar
+// yang memegang DISPLAY_KEY. Pengunjung lain diarahkan ke halaman login;
+// pegawai biasa dikembalikan ke halaman scan.
 app.get(["/display", "/display.html"], (req, res) => {
+  // Perangkat layar membuka /display?key=DISPLAY_KEY: pasang cookie layar,
+  // lalu alihkan ke /display agar kunci tidak tertinggal di alamat/riwayat.
+  if (req.query.key !== undefined) {
+    if (isValidDisplayKey(req.query.key)) {
+      setDisplayCookie(res);
+      return res.redirect("/display");
+    }
+    return res.redirect("/login?redirect=/display");
+  }
+  if (isAdminUser(req.user) || hasDisplayAccess(req)) {
+    return res.sendFile(path.join(publicDir, "display.html"));
+  }
   if (!req.user) {
     return res.redirect("/login?redirect=/display");
   }
-  if (!['ADMIN', 'SUPER_ADMIN'].includes(req.user.admin_access)) {
-    return res.redirect("/scan");
-  }
-  res.sendFile(path.join(publicDir, "display.html"));
+  return res.redirect("/scan");
 });
 
 app.get(["/scan", "/scan.html"], (req, res) => {

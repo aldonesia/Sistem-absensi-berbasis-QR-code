@@ -45,6 +45,9 @@ export const config = {
   nodeEnv: process.env.NODE_ENV || "development",
   sessionSecret: process.env.SESSION_SECRET || "absensi_secret_key_2026",
   appUrl: process.env.APP_URL || "http://localhost:1116",
+  // Kunci rahasia perangkat layar (mini PC/TV) untuk membuka /display tanpa login.
+  // Kosong = fitur mati. Minimal 32 karakter, contoh: openssl rand -hex 32
+  displayKey: process.env.DISPLAY_KEY || "",
   officeName: process.env.OFFICE_NAME || "SMP Al Falah Assalam Tropodo",
   checkInLimit: normalizeClock(process.env.CHECK_IN_LIMIT, "07:00:00"),
   checkInEnd: normalizeClock(process.env.CHECK_IN_END, "07:30:00"),

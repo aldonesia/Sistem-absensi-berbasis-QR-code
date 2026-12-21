@@ -3,17 +3,17 @@ import { getCurrentQr } from '../services/qrService.js';
 import { getTop5Early, getTodayLiveFeed } from '../services/attendanceService.js';
 import config from '../config.js';
 import { requireAdmin } from '../middlewares/authMiddleware.js';
+import { requireAdminOrDisplay } from '../middlewares/displayAccess.js';
 
 const router = express.Router();
 
-// Token QR hanya boleh dilihat admin / super admin (layar presensi),
-// agar pegawai tidak bisa mengambilnya lewat API.
-router.use(requireAdmin);
+// Token QR hanya boleh dilihat admin / super admin, atau perangkat layar
+// yang memegang DISPLAY_KEY, agar pegawai tidak bisa mengambilnya lewat API.
 
 /**
  * Endpoint untuk polling token QR aktif (khusus admin) (berubah setiap 5 detik)
  */
-router.get('/current', async (req, res) => {
+router.get('/current', requireAdmin, async (req, res) => {
   try {
     const qrData = await getCurrentQr();
 
@@ -34,7 +34,7 @@ router.get('/current', async (req, res) => {
  * Endpoint data terintegrasi untuk Layar Display Monitor (TV Kiosk)
  * Mengembalikan: QR aktif, Top 5 Terawal, Live Feed terkini, dan Jam Server
  */
-router.get('/live-display', async (req, res) => {
+router.get('/live-display', requireAdminOrDisplay, async (req, res) => {
   try {
     const qrData = await getCurrentQr();
     const top5 = await getTop5Early();

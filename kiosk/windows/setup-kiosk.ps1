@@ -3,15 +3,18 @@
   One-time setup of the Windows 11 mini PC as the attendance display.
   Run from an ADMIN account, in this folder:
 
-    powershell -ExecutionPolicy Bypass -File .\setup-kiosk.ps1 -KioskUser display
+    powershell -ExecutionPolicy Bypass -File .\setup-kiosk.ps1 -KioskUser display -DisplayKey <key>
 
   -KioskUser   existing local (standard) account that signs in automatically
+  -DisplayKey  DISPLAY_KEY from the server's .env (opens /display without login).
+               Omit it to keep the old behaviour (admin login on the display).
   -RebootTime  daily restart time, default 04:30 (before staff arrive)
 
   Safe to run again: every step overwrites its own previous result.
 #>
 param(
   [Parameter(Mandatory = $true)] [string]$KioskUser,
+  [string]$DisplayKey = '',
   [string]$RebootTime = '04:30'
 )
 
@@ -36,10 +39,27 @@ if (-not ($chromePaths | Where-Object { Test-Path $_ })) {
   Write-Warning "Google Chrome is not installed for all users yet. Install it before restarting."
 }
 $qualifiedUser = "$env:COMPUTERNAME\$KioskUser"
+$DisplayKey = $DisplayKey.Trim()
+if ($DisplayKey -and $DisplayKey -notmatch '^[A-Za-z0-9]{32,}$') {
+  throw "DisplayKey must be at least 32 letters/digits (copy DISPLAY_KEY from the server's .env)."
+}
 
 Step "Copying launcher to $KioskDir"
 New-Item -ItemType Directory -Path $KioskDir -Force | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot 'start-display.cmd') -Destination $KioskDir -Force
+
+$keyFile = Join-Path $KioskDir 'display-key.txt'
+if ($DisplayKey) {
+  Step "Saving the display key (readable only by '$KioskUser', Administrators and SYSTEM)"
+  [System.IO.File]::WriteAllText($keyFile, $DisplayKey, (New-Object System.Text.ASCIIEncoding))
+  # SIDs instead of names: works on any Windows language. S-1-5-18 = SYSTEM, S-1-5-32-544 = Administrators.
+  & icacls.exe $keyFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' "${qualifiedUser}:R" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Could not set permissions on $keyFile" }
+} elseif (Test-Path $keyFile) {
+  Write-Host "Keeping the existing display key in $keyFile"
+} else {
+  Write-Warning "No -DisplayKey given: the display will ask for an admin login."
+}
 
 Step "Task: open the display when '$KioskUser' signs in"
 $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" `

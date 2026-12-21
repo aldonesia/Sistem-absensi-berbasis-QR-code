@@ -104,11 +104,17 @@ cd /opt/presensi/app
 cp .env.production.example .env && chmod 600 .env
 sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 32)|" .env
 sed -i "s|^SEED_DEFAULT_PASSWORD=.*|SEED_DEFAULT_PASSWORD=$(openssl rand -hex 24)|" .env
+sed -i "s|^DISPLAY_KEY=.*|DISPLAY_KEY=$(openssl rand -hex 32)|" .env
 nano .env    # paste the tunnel token after TUNNEL_TOKEN= ; check APP_URL, school coordinates, hours, WORK_DAYS, HOLIDAYS
-grep -E '^(APP_URL|SESSION_SECRET|TUNNEL_TOKEN|SEED_DEFAULT_PASSWORD)=.+' .env | cut -d= -f1   # must list all 4
+grep -E '^(APP_URL|SESSION_SECRET|TUNNEL_TOKEN|SEED_DEFAULT_PASSWORD|DISPLAY_KEY)=.+' .env | cut -d= -f1   # must list all 5
 ```
 
 `APP_URL` must be exactly `https://presensi.alfalahassalam.my.id` (it is printed inside every QR code).
+
+`DISPLAY_KEY` lets the display mini PC open `/display` without logging in (see
+`kiosk/windows/README.md`). Show it when setting up the mini PC with
+`grep '^DISPLAY_KEY=' /opt/presensi/app/.env`. To lock out a lost or stolen display, put a new value
+in `.env`, run `docker compose -f compose.prod.yaml up -d`, and give the new key to the remaining displays.
 
 ## 6. Start the app only (not public yet)
 

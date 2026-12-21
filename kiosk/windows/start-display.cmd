@@ -3,7 +3,8 @@ setlocal EnableExtensions
 rem ------------------------------------------------------------------
 rem Presensi display launcher (Windows 11 mini PC).
 rem 1. Waits until the server answers (network may be slow after boot).
-rem 2. Opens Chrome full screen (kiosk) on the display page.
+rem 2. Opens Chrome full screen (kiosk) on the display page, using the
+rem    display key in display-key.txt (next to this file) so no login is needed.
 rem 3. If Chrome closes or crashes, opens it again after 10 seconds.
 rem Started at logon by the "Presensi Display" scheduled task.
 rem ------------------------------------------------------------------
@@ -11,6 +12,12 @@ title Presensi display
 set "URL=https://presensi.alfalahassalam.my.id/display"
 set "CHECK_URL=https://presensi.alfalahassalam.my.id/login"
 set "PROFILE=%LOCALAPPDATA%\PresensiKiosk"
+
+set "DISPLAY_KEY="
+if exist "%~dp0display-key.txt" set /p DISPLAY_KEY=<"%~dp0display-key.txt"
+if defined DISPLAY_KEY set "OPEN_URL=%URL%?key=%DISPLAY_KEY%"
+if not defined DISPLAY_KEY set "OPEN_URL=%URL%"
+if not defined DISPLAY_KEY echo No display-key.txt found: the display will ask for an admin login.
 
 :find_chrome
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
@@ -31,7 +38,7 @@ if errorlevel 1 (
 )
 
 echo Starting Chrome kiosk: %URL%
-start "" /wait "%CHROME%" --kiosk "%URL%" --user-data-dir="%PROFILE%" --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble --noerrdialogs --disable-extensions --disable-component-extensions-with-background-pages --disable-features=Translate,MediaRouter --disable-pinch --overscroll-history-navigation=0
+start "" /wait "%CHROME%" --kiosk "%OPEN_URL%" --user-data-dir="%PROFILE%" --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble --noerrdialogs --disable-extensions --disable-component-extensions-with-background-pages --disable-features=Translate,MediaRouter --disable-pinch --overscroll-history-navigation=0
 
 echo Chrome closed. Reopening in 10 seconds...
 ping -n 11 127.0.0.1 >nul
